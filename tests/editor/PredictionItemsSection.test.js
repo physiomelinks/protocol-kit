@@ -62,7 +62,7 @@ describe('PredictionItemsSection', () => {
   it('lists a row per item, as CUFLynx heads them, held-out data marked obs', () => {
     const document = readFixture('prediction_items_536_obs_data.json')
     mountSection(document)
-    expect(wrapper.find('h3').text()).toBe('prediction_items')
+    expect(wrapper.find('h3 .od-section-key').text()).toBe('prediction_items')
     expect(wrapper.findAll('.od-head span').map((head) => head.text())).toEqual(['variable', 'unit', 'trace label', 'exp', 'sub', 'operation', ''])
     expect(rows()).toHaveLength(document.prediction_items.length)
     const [trace, holding, peak] = rows()

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Each section's heading says what it holds in plain words after its raw key, with more in an info button's tooltip
+  (`SECTION_HELP`). Each column and field name has a tooltip saying what it means (`DATA_ITEM_HELP`,
+  `PREDICTION_ITEM_HELP`, `PREDICTION_PLOT_HELP`).
+- A variable's `component/variable` name, in a cell, a read-only operand or the search list, is cut from its component
+  first, so the variable's own name stays in view (`VariableName`). The search list is at least 26rem wide, and a
+  variable's search box shows its own name, not its full one, as placeholder.
+
 ## 0.6.1 (2026-12-04)
 
 A host that reads data-item rows (`listDataItems`, `createDataItem`) reads `dataReference` where it read `source`.

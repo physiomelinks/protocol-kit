@@ -15,6 +15,38 @@
   color: var(--p-text-color, currentColor);
 }
 
+/* What the section holds, in plain words, after its raw key. */
+.od-section-summary {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  color: var(--p-text-muted-color, #64748b);
+}
+
+.od-help-button {
+  display: inline-flex;
+  margin-left: 0.25rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--p-text-muted-color, #64748b);
+  font-size: 0.8rem;
+  vertical-align: middle;
+  cursor: help;
+}
+
+.od-help-button:focus-visible {
+  outline: 2px solid var(--p-primary-color, #10b981);
+  border-radius: 50%;
+}
+
+/* A column or field name with a tooltip saying what it means. */
+.od-has-help {
+  align-self: flex-start;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
 .od-head,
 .od-main {
   display: grid;

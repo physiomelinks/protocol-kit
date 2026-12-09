@@ -1,11 +1,12 @@
 <template>
   <span ref="cellEl" class="variable-cell" @keydown.esc.stop="isPicking = false" @click.stop>
     <template v-if="isPicking">
-      <VariablePicker :variables="variables" :placeholder="modelValue || 'Search for a variable…'" :aria-label="ariaLabel" @pick="pick" />
+      <VariablePicker :variables="variables" :placeholder="modelValue ? splitVariableName(modelValue).name : 'Search for a variable…'" :aria-label="ariaLabel" @pick="pick" />
       <Button icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Clear ${ariaLabel}`" @click="choose('')" />
     </template>
     <button v-else type="button" class="od-value" :class="{ 'od-muted': !modelValue }" :title="modelValue" :aria-label="ariaLabel" @click="open">
-      {{ modelValue || '—' }}
+      <VariableName v-if="modelValue" :name="modelValue" />
+      <template v-else>—</template>
     </button>
   </span>
 </template>
@@ -13,13 +14,16 @@
 <script setup>
 /**
  * A variable in a row of the obs_data editor: its name, which opens a search of the model's variables to pick another,
- * or to clear it, as CUFLynx's searchable select does.
+ * or to clear it, as CUFLynx's searchable select does. A long name is cut from its component, so the variable's own name
+ * stays in view, its full name in the title.
  */
 import { nextTick, ref } from 'vue'
 
 import Button from 'primevue/button'
 
+import VariableName from './VariableName.vue'
 import VariablePicker from './VariablePicker.vue'
+import { splitVariableName } from './variableSearch.js'
 
 defineProps({
   // The variable's name, '' for none.

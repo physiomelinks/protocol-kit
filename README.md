@@ -376,7 +376,14 @@ Each section takes `document`, `readOnly` and, but for the plots, `columns` (a p
 exports `ProtocolCellEditor`, `InlineNumber`, `NumberInput`, `VariablePicker`, `INPUT_KINDS`, `findInputKind`,
 `DATA_ITEM_COLUMNS`, `DATA_ITEM_COLUMN_PRESETS`, `resolveDataItemColumns`, `isReadOnlyPreset`,
 `PREDICTION_ITEM_COLUMNS`, `PREDICTION_ITEM_COLUMN_PRESETS`, `resolvePredictionItemColumns`, `searchVariables`,
-`splitVariableName` and `isSettable`. The editor registers PrimeVue's tooltip directive itself.
+`splitVariableName`, `isSettable`, `VariableName` (a `component/variable` name cut from its component first, so the
+variable's own name stays in view), and the help texts the sections show: `SECTION_HELP` (each section's summary and
+detail), `DATA_ITEM_HELP`, `PREDICTION_ITEM_HELP` and `PREDICTION_PLOT_HELP` (each field's tooltip). The editor
+registers PrimeVue's tooltip directive itself.
+
+Each section's heading is its raw key, with what it holds in plain words and an info button whose tooltip says more.
+Each column and field name has a tooltip saying what it means. A variable's search list is at least 26rem wide however
+narrow its box.
 
 **CSS variables.** The components use the PrimeVue theme's tokens, so they follow the host's theme, light or dark. Each
 has a fallback (Aura's light value) for a host without them:

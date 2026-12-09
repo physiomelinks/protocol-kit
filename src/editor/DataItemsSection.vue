@@ -1,11 +1,8 @@
 <template>
   <section class="data-items-section" aria-label="data_items" :style="{ '--od-columns': gridColumns }">
-    <div class="od-section-row">
-      <h3 class="od-section">data_items</h3>
-      <slot name="actions"></slot>
-    </div>
+    <SectionHeading section-key="data_items"><slot name="actions"></slot></SectionHeading>
     <div class="od-head" aria-hidden="true">
-      <span v-for="column in rowColumns" :key="column.key">{{ column.label }}</span>
+      <span v-for="column in rowColumns" :key="column.key" class="od-has-help" v-tooltip.top="DATA_ITEM_HELP[column.key]">{{ column.label }}</span>
       <span></span>
     </div>
     <ul class="od-list" data-testid="od-data-items">
@@ -67,11 +64,12 @@
         <div v-if="expanded.has(row.index)" :id="detailId(row)" class="od-detail">
           <template v-for="column in detailColumns" :key="column.key">
             <div v-if="column.key === 'operands'" class="od-field">
-              operands
+              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.operands">operands</span>
               <span class="od-operands">
                 <span v-for="(operand, position) in operandSlots(row)" :key="position" class="od-operand">
                   <span v-if="operandLabel(row, position)" class="od-operand-name">{{ operandLabel(row, position) }}</span>
-                  <span v-if="!isEditable" class="od-text">{{ operand || '—' }}</span>
+                  <VariableName v-if="!isEditable && operand" :name="operand" class="od-text" />
+                  <span v-else-if="!isEditable" class="od-text">—</span>
                   <VariableCell
                     v-else
                     :model-value="operand"
@@ -85,7 +83,7 @@
             </div>
             <template v-else-if="column.key === 'cost'">
               <label>
-                cost_type
+                <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.cost">cost_type</span>
                 <span v-if="!isEditable" class="od-text">{{ row.costType || describeDefaultCost() }}</span>
                 <select v-else :value="row.costType" aria-label="cost_type" @change="(event) => changeCostType(row, event.target.value)">
                   <option value="">{{ describeDefaultCost() }}</option>
@@ -114,7 +112,7 @@
               />
             </template>
             <label v-else-if="column.key === 'plot'">
-              plot_type
+              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.plot">plot_type</span>
               <span v-if="!isEditable" class="od-text">{{ row.plotType == null ? '(default)' : row.plotType || '(none)' }}</span>
               <select v-else :value="row.plotType ?? DEFAULT_PLOT" aria-label="plot_type" @change="(event) => edit(row, { plotType: event.target.value === DEFAULT_PLOT ? null : event.target.value })">
                 <option :value="DEFAULT_PLOT">(default)</option>
@@ -122,17 +120,17 @@
               </select>
             </label>
             <label v-else-if="column.key === 'weight'">
-              weight
+              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.weight">weight</span>
               <span v-if="!isEditable" class="od-text">{{ row.weight }}</span>
               <input v-else type="number" step="any" :value="row.weight" aria-label="weight" @change="(event) => edit(row, { weight: readNumber(event.target.value) })" />
             </label>
             <label v-else-if="column.key === 'dataReference' || column.key === 'comment'" class="od-wide">
-              {{ column.key === 'dataReference' ? 'data_reference — where this data came from (a citation, DOI or dataset)' : 'comment' }}
+              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP[column.key]">{{ column.label }}</span>
               <span v-if="!isEditable" class="od-text">{{ row[column.key] || '—' }}</span>
               <textarea v-else rows="2" :value="row[column.key]" :aria-label="column.label" @change="(event) => edit(row, { [column.key]: event.target.value })"></textarea>
             </label>
             <label v-else>
-              {{ column.label }}
+              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP[column.key]">{{ column.label }}</span>
               <span v-if="!isEditable" class="od-text">{{ row[column.key] || '—' }}</span>
               <input v-else type="text" :value="row[column.key]" :aria-label="column.label" @change="(event) => edit(row, { [column.key]: event.target.value })" />
             </label>
@@ -158,9 +156,13 @@
 import { computed, ref, useId } from 'vue'
 
 import Button from 'primevue/button'
+import Tooltip from 'primevue/tooltip'
 
 import KwargField from './KwargField.vue'
+import SectionHeading from './SectionHeading.vue'
 import VariableCell from './VariableCell.vue'
+import VariableName from './VariableName.vue'
+import { DATA_ITEM_HELP } from './fieldHelp.js'
 import { DATA_ITEM_COLUMNS, isReadOnlyPreset, resolveDataItemColumns } from './dataItemColumns.js'
 import './obsDataRows.css'
 import { addDataItem, createDataItem, isRowDataItem, listDataItems, removeDataItem, updateDataItem } from '../core/dataItems.js'
@@ -171,6 +173,7 @@ import { isMapping } from '../core/protocolShapes.js'
 
 // The value of plot_type's option for the data type's default, which a row holds as null.
 const DEFAULT_PLOT = 'default'
+const vTooltip = Tooltip
 // The width of each column of the row.
 const WIDTHS = { name: '1.4fr', value: '0.8fr', std: '0.8fr', operation: '1.2fr', experiment: '0.5fr', subexperiment: '0.5fr' }
 

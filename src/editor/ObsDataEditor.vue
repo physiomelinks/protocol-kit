@@ -1,6 +1,6 @@
 <template>
   <section class="obs-data-editor">
-    <h3 class="od-section">protocol_info</h3>
+    <SectionHeading section-key="protocol_info" />
     <template v-if="!hasProtocol">
       <Button label="Add protocol_info" icon="pi pi-plus" size="small" @click="addProtocol" />
       <p class="od-hint">
@@ -69,6 +69,7 @@ import DataItemsSection from './DataItemsSection.vue'
 import PredictionItemsSection from './PredictionItemsSection.vue'
 import PredictionPlotsSection from './PredictionPlotsSection.vue'
 import ProtocolInfoEditor from './ProtocolInfoEditor.vue'
+import SectionHeading from './SectionHeading.vue'
 import './obsDataRows.css'
 import { DATA_ITEM_VOCABULARY } from '../core/dataItemVocabulary.js'
 import { EXPERIMENT_PALETTE } from '../core/experimentColours.js'

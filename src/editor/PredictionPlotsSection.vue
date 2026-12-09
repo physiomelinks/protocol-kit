@@ -1,10 +1,8 @@
 <template>
   <section class="prediction-plots-section" aria-label="prediction_plots" :style="{ '--od-columns': `1.2fr 1.3fr 4fr ${readOnly ? '0' : '2rem'}` }">
-    <h3 class="od-section">prediction_plots</h3>
+    <SectionHeading section-key="prediction_plots" />
     <div class="od-head" aria-hidden="true">
-      <span>name</span>
-      <span>kind</span>
-      <span>settings</span>
+      <span v-for="key in ['name', 'kind', 'settings']" :key="key" class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP[key]">{{ key }}</span>
       <span></span>
     </div>
     <ul class="od-list" data-testid="od-prediction-plots">
@@ -23,26 +21,26 @@
             <span class="od-plot-settings" data-testid="od-plot-settings">
               <template v-if="plot.kind === 'feature_vs_feature' || plot.kind === 'feature_vs_input'">
                 <label class="od-field">
-                  y
+                  <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.y">y</span>
                   <select :value="plot.y" aria-label="y" @change="(event) => edit(index, { y: event.target.value })">
                     <option v-for="group in withOwn(groupNames, plot.y)" :key="group" :value="group">{{ group }}</option>
                   </select>
                 </label>
                 <label v-if="plot.kind === 'feature_vs_feature'" class="od-field">
-                  x
+                  <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.x">x</span>
                   <select :value="plot.x" aria-label="x" @change="(event) => edit(index, { x: event.target.value })">
                     <option v-for="group in withOwn(groupNames, plot.x)" :key="group" :value="group">{{ group }}</option>
                   </select>
                 </label>
                 <template v-else>
                   <label class="od-field">
-                    x input
+                    <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.xInput">x input</span>
                     <select :value="plot.x?.params_to_change" aria-label="x input" @change="(event) => editInput(index, 'x', { params_to_change: event.target.value })">
                       <option v-for="key in withOwn(inputKeys, plot.x?.params_to_change)" :key="key" :value="key">{{ key }}</option>
                     </select>
                   </label>
                   <label class="od-field">
-                    sub-experiment
+                    <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.subexperiment">sub-experiment</span>
                     <select :value="plot.x?.subexperiment_idx" aria-label="x sub-experiment" @change="(event) => editInput(index, 'x', { subexperiment_idx: Number(event.target.value) })">
                       <option v-for="sub in withOwn(subIndices, plot.x?.subexperiment_idx)" :key="sub" :value="sub">{{ sub }}</option>
                     </select>
@@ -50,7 +48,7 @@
                   <InputReduceFields :reference="plot.x" axis="x" @update:reduce="(reduce) => editInput(index, 'x', { reduce })" />
                 </template>
                 <label class="od-field">
-                  series
+                  <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.series">series</span>
                   <select :value="encodeInput(plot.series)" aria-label="series" @change="(event) => changeSeries(index, event.target.value)">
                     <option :value="NONE">(none)</option>
                     <option v-for="input in withOwn(inputs, plot.series)" :key="encodeInput(input)" :value="encodeInput(input)">{{ describeAxis(input) }}</option>
@@ -60,18 +58,18 @@
               </template>
               <template v-else-if="isOutputKind(plot.kind)">
                 <label class="od-field">
-                  input
+                  <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.input">input</span>
                   <select :value="plot.input?.params_to_change" aria-label="input" @change="(event) => edit(index, { input: { params_to_change: event.target.value } })">
                     <option v-for="key in withOwn(inputKeys, plot.input?.params_to_change)" :key="key" :value="key">{{ key }}</option>
                   </select>
                 </label>
                 <span class="od-field">
-                  output
+                  <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.output">output</span>
                   <VariableCell v-if="variables.length" :model-value="typeof plot.output === 'string' ? plot.output : ''" :variables="variables" aria-label="output" @update:model-value="(name) => edit(index, { output: name })" />
                   <input v-else type="text" :value="plot.output" aria-label="output" placeholder="a model output" @change="(event) => edit(index, { output: event.target.value })" />
                 </span>
                 <fieldset class="od-field od-plot-experiments" aria-label="experiments">
-                  <legend>experiments</legend>
+                  <legend class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.experiments">experiments</legend>
                   <label v-for="experiment in experimentChoices" :key="experiment.index">
                     <input
                       type="checkbox"
@@ -117,6 +115,7 @@
 import { computed } from 'vue'
 
 import Button from 'primevue/button'
+import Tooltip from 'primevue/tooltip'
 
 import './obsDataRows.css'
 import {
@@ -134,10 +133,13 @@ import {
 import { nameExperiment } from '../core/protocolModel.js'
 import { isMapping } from '../core/protocolShapes.js'
 import InputReduceFields from './InputReduceFields.vue'
+import SectionHeading from './SectionHeading.vue'
 import VariableCell from './VariableCell.vue'
+import { PREDICTION_PLOT_HELP } from './fieldHelp.js'
 
 // The value of series' option for none.
 const NONE = ''
+const vTooltip = Tooltip
 
 const props = defineProps({
   // The obs_data document.

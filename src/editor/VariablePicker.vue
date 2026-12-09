@@ -7,6 +7,7 @@
     :aria-label="ariaLabel"
     :virtual-scroller-options="{ itemSize: 46 }"
     scroll-height="18rem"
+    :overlay-style="{ width: '26rem', maxWidth: '90vw' }"
     complete-on-focus
     :delay="120"
     size="small"
@@ -17,9 +18,7 @@
   >
     <template #option="{ option }">
       <div class="path-option">
-        <span class="path-text">
-          <span v-if="splitVariableName(option.name).component" class="path-component">{{ splitVariableName(option.name).component }}/</span><span class="path-name">{{ splitVariableName(option.name).name }}</span>
-        </span>
+        <VariableName :name="option.name" />
         <span class="path-meta">
           <span v-if="option.unit" class="path-units">{{ option.unit }}</span>
           <span v-if="option.kind" class="path-kind">{{ KIND_LABELS[option.kind] ?? option.kind }}</span>
@@ -35,13 +34,15 @@
 <script setup>
 /**
  * One search box over every variable in the model, as `component/variable` names: every word typed must
- * appear in the name or label, in any order. Picking one emits it and clears the box for the next.
+ * appear in the name or label, in any order. Picking one emits it and clears the box for the next. Its list is wider than
+ * a narrow box, and cuts a long name from the component first, so the variable's own name stays in view.
  */
 import { nextTick, ref } from 'vue'
 
 import AutoComplete from 'primevue/autocomplete'
 
-import { searchVariables, splitVariableName } from './variableSearch.js'
+import VariableName from './VariableName.vue'
+import { searchVariables } from './variableSearch.js'
 
 const KIND_LABELS = { variable: 'variable', constant: 'parameter', global_constant: 'global', boundary_condition: 'boundary', inspection: 'inspection' }
 
@@ -88,20 +89,6 @@ async function pick(variable) {
   column-gap: 8px;
   min-width: 0;
   font-size: 0.8125rem;
-}
-
-.path-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.path-component {
-  color: var(--p-text-muted-color, #64748b);
-}
-
-.path-name {
-  font-weight: 600;
 }
 
 .path-meta {

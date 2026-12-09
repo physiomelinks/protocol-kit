@@ -1,6 +1,6 @@
 <template>
   <section class="prediction-items-section" aria-label="prediction_items" :style="{ '--od-columns': gridColumns }">
-    <h3 class="od-section">prediction_items</h3>
+    <SectionHeading section-key="prediction_items" />
     <p v-for="message in sharedErrors" :key="message" class="od-error">
       <i class="pi pi-times-circle" aria-hidden="true"></i>
       {{ message }}
@@ -10,14 +10,15 @@
       {{ message }}
     </p>
     <div class="od-head" aria-hidden="true">
-      <span v-for="column in rowColumns" :key="column.key">{{ column.label }}</span>
+      <span v-for="column in rowColumns" :key="column.key" class="od-has-help" v-tooltip.top="PREDICTION_ITEM_HELP[column.key]">{{ column.label }}</span>
       <span></span>
     </div>
     <ul class="od-list" data-testid="od-prediction-items">
       <li v-for="row in rows" :key="row.index" :class="{ 'od-invalid': problemsOf(row).length > 0, 'od-selected': row.index === selected }" data-testid="od-prediction-row">
         <div class="od-main" @click="select(row)">
           <template v-for="column in rowColumns" :key="column.key">
-            <span v-if="readOnly" class="od-cell" :title="cellText(row, column.key)">{{ cellText(row, column.key) }}</span>
+            <VariableName v-if="readOnly && column.key === 'variable' && row.operands[0]" :name="row.operands[0]" class="od-cell" />
+            <span v-else-if="readOnly" class="od-cell" :title="cellText(row, column.key)">{{ cellText(row, column.key) }}</span>
             <VariableCell
               v-else-if="column.key === 'variable'"
               :model-value="row.operands[0] ?? ''"
@@ -79,7 +80,7 @@
               />
             </template>
             <label v-else>
-              {{ column.label }}
+              <span class="od-has-help" v-tooltip.top="PREDICTION_ITEM_HELP[column.key]">{{ column.label }}</span>
               <span v-if="readOnly" class="od-text">{{ row[column.key] || '—' }}</span>
               <input
                 v-else
@@ -108,9 +109,13 @@
 import { computed, ref, useId } from 'vue'
 
 import Button from 'primevue/button'
+import Tooltip from 'primevue/tooltip'
 
 import KwargField from './KwargField.vue'
+import SectionHeading from './SectionHeading.vue'
 import VariableCell from './VariableCell.vue'
+import VariableName from './VariableName.vue'
+import { PREDICTION_ITEM_HELP } from './fieldHelp.js'
 import { PREDICTION_ITEM_COLUMNS, resolvePredictionItemColumns } from './predictionItemColumns.js'
 import './obsDataRows.css'
 import { DATA_ITEM_VOCABULARY } from '../core/dataItemVocabulary.js'
@@ -120,6 +125,7 @@ import { isMapping } from '../core/protocolShapes.js'
 
 // The value of the sub-experiment's option for the experiment's last, which a row holds as null.
 const LAST = 'last'
+const vTooltip = Tooltip
 // The width of each column of the row.
 const WIDTHS = { variable: '1.4fr', unit: '0.9fr', traceName: '1.1fr', experiment: '0.5fr', subexperiment: '0.6fr', operation: '1.1fr' }
 

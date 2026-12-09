@@ -37,7 +37,7 @@ function mountEditor(obsData, props = {}, slots = {}) {
   return wrapper
 }
 
-const headings = () => wrapper.findAll('h3.od-section').map((heading) => heading.text())
+const headings = () => wrapper.findAll('h3.od-section .od-section-key').map((heading) => heading.text())
 const lastDocument = () => wrapper.emitted('update:document').at(-1)[0]
 
 describe('ObsDataEditor', () => {

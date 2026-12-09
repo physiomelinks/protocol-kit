@@ -72,7 +72,7 @@ async function change(row, label, value) {
 describe('PredictionPlotsSection', () => {
   it('lists a row per plot: name, kind and its settings, over the feature groups and inputs', () => {
     mountSection(DOCUMENT)
-    expect(wrapper.find('h3').text()).toBe('prediction_plots')
+    expect(wrapper.find('h3 .od-section-key').text()).toBe('prediction_plots')
     expect(wrapper.findAll('.od-head span').map((head) => head.text())).toEqual(['name', 'kind', 'settings', ''])
     const [plot] = rows()
     expect(plot.find('[aria-label="name"]').element.value).toBe('I-V')

@@ -66,7 +66,7 @@ describe('resolveDataItemColumns', () => {
 describe("DataItemsSection, CUFLynx's preset", () => {
   it("heads its rows as CUFLynx does, each a constant's fields, and counts the items it keeps as they are", () => {
     mountSection(DOCUMENT)
-    expect(wrapper.find('h3').text()).toBe('data_items')
+    expect(wrapper.find('h3 .od-section-key').text()).toBe('data_items')
     expect(wrapper.findAll('.od-head span').map((head) => head.text())).toEqual(['name', 'value', 'std', 'operation', 'exp', 'sub', ''])
     expect(rows()).toHaveLength(2)
     const [peak] = rows()
@@ -203,7 +203,7 @@ describe("DataItemsSection, PhLynx's preset", () => {
     mountSection(DOCUMENT, { columns: 'phlynx' })
     expect(wrapper.find('input, select, textarea').exists()).toBe(false)
     expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['V_peak', '20', '1.5', 'max', '1', '0'])
-    expect(wrapper.findAll('button').map((button) => button.attributes('aria-label') ?? button.text())).toEqual(['details', 'details'])
+    expect(wrapper.findAll('button').map((button) => button.attributes('aria-label') ?? button.text())).toEqual(['About data_items', 'details', 'details'])
     // first_peak_time is not differentiable, which a host that runs the protocol doesn't say.
     expect(rows()[1].classes()).not.toContain('od-non-diff')
     await rows()[1].find('[aria-label="details"]').trigger('click')
@@ -221,7 +221,7 @@ describe("DataItemsSection, PhLynx's preset", () => {
     expect(rows().map((row) => row.classes('od-invalid'))).toEqual([true, true, false])
     expect(rows()[0].find('.od-error').exists()).toBe(true)
     await rows()[0].find('[aria-label="details"]').trigger('click')
-    expect(rows()[0].find('.od-detail').text()).toContain('plot_type (none)')
+    expect(rows()[0].find('.od-detail').text()).toMatch(/plot_type\s*\(none\)/)
   })
 
   it('edits when the host says so, and says there are none', () => {
