@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 (2026-12-10) 
 
 - Each section's heading says what it holds in plain words after its raw key, with more in an info button's tooltip
   (`SECTION_HELP`). Each column and field name has a tooltip saying what it means (`DATA_ITEM_HELP`,
