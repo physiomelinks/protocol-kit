@@ -19,16 +19,18 @@ export const RESERVED_OPERATION_KWARGS = ['series_output']
 export const RESERVED_COST_KWARGS = ['std', 'weight']
 
 /**
- * Describes a keyword argument for an editor: a boolean, number or string as its default is, else another item's name
- * for an operation of no operands, which CA resolves to that item's value, else a number.
+ * Describes a keyword argument for an editor: a boolean, number or string as its default is; one of no default (None)
+ * is another item's name for an operation of no operands, which CA resolves to that item's value, and else a number or
+ * another item's name, as CA resolves a name whatever the operation takes.
  *
  * @param {string} name
  * @param {*} value - Its default.
  * @param {boolean} [takesNoOperands]
- * @returns {{name: string, default: *, type: 'boolean'|'number'|'string'|'data_item'}}
+ * @returns {{name: string, default: *, type: 'boolean'|'number'|'string'|'data_item'|'number_or_data_item'}}
  */
 function describeKwarg(name, value, takesNoOperands = false) {
-  const type = typeof value === 'boolean' ? 'boolean' : typeof value === 'number' ? 'number' : typeof value === 'string' ? 'string' : takesNoOperands ? 'data_item' : 'number'
+  const type =
+    typeof value === 'boolean' ? 'boolean' : typeof value === 'number' ? 'number' : typeof value === 'string' ? 'string' : takesNoOperands ? 'data_item' : 'number_or_data_item'
   return { name, default: value, type }
 }
 

@@ -171,6 +171,9 @@
 .od-list input:not([type='checkbox']),
 .od-list select,
 .od-list textarea,
+.od-new-figure input:not([type='checkbox']),
+.od-new-figure select,
+.od-new-figure textarea,
 .od-value {
   width: 100%;
   min-width: 0;
@@ -185,7 +188,8 @@
   font-size: 0.78rem;
 }
 
-.od-list textarea {
+.od-list textarea,
+.od-new-figure textarea {
   height: auto;
   min-height: 2.2rem;
   padding: 0.3rem 0.4rem;
@@ -269,4 +273,48 @@
 
 .od-operation-help code {
   color: var(--p-text-color, currentColor);
+}
+
+/* A figure of several points: what they share, set on each. */
+.od-figure-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color, #64748b);
+}
+
+.od-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* A new figure from a CSV, under the list: what its points share, then the import. */
+.od-new-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--p-content-border-color, #e2e8f0);
+  border-radius: 6px;
+}
+
+.od-new-figure-title {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.od-new-figure-fields {
+  display: grid;
+  grid-template-columns: 1.6fr 1.2fr 0.8fr 1fr;
+  gap: 0.4rem;
+}
+
+.od-new-figure-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  font-size: 0.7rem;
+  color: var(--p-text-muted-color, #64748b);
 }

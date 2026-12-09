@@ -12,7 +12,8 @@ const VARIABLES = [
 ]
 const PEAK = { data_item_name: 'V_peak', data_type: 'constant', unit: 'mV', operands: ['membrane/V'], operation: 'max', value: 20, std: 1.5, experiment_idx: 1, subexperiment_idx: 0 }
 const PERIOD = { data_item_name: 'period', data_type: 'constant', unit: 's', operands: ['time', 'membrane/V'], operation: 'first_peak_time', value: 0.2, std: 0.01, experiment_idx: 0, subexperiment_idx: 1 }
-const SERIES = { data_item_name: 'V_series', data_type: 'series', unit: 'mV', operands: ['membrane/V'], value: [1, 2, 3], std: 0.5, obs_dt: 0.1, experiment_idx: 0, subexperiment_idx: 1 }
+// A series read from files, which no row holds.
+const SERIES = { data_item_name: 'V_series', data_type: 'series', unit: 'mV', operands: ['membrane/V'], value_path: 'V.npy', std: 0.5, obs_dt: 0.1, experiment_idx: 0, subexperiment_idx: 1 }
 const DOCUMENT = {
   protocol_info: { pre_times: [0, 0], sim_times: [[1, 2], [3]], params_to_change: {} },
   data_items: [PEAK, SERIES, PERIOD],
@@ -75,7 +76,7 @@ describe("DataItemsSection, CUFLynx's preset", () => {
     expect(peak.find('[aria-label="value"]').element.value).toBe('20')
     expect(peak.find('[aria-label="operation"]').element.value).toBe('max')
     expect(peak.find('[aria-label="exp"]').element.value).toBe('1')
-    expect(wrapper.find('[data-testid="od-preserved"]').text()).toBe('1 non-editable item(s) (series / frequency / custom operation) will be preserved unchanged.')
+    expect(wrapper.find('[data-testid="od-preserved"]').text()).toBe('1 non-editable item(s) (frequency / custom operation / series read from files) will be preserved unchanged.')
   })
 
   it('edits a field of a row in place, as its item', async () => {
@@ -219,8 +220,9 @@ describe("DataItemsSection, PhLynx's preset", () => {
 
   it('tints the items CA refuses all the same, saying why, and names a plot_type of none', async () => {
     mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, std: 0, plot_type: 'None' }, { ...PEAK, data_item_name: 'V_mean', value: null }, PERIOD] }, { columns: 'phlynx' })
-    expect(rows().map((row) => row.classes('od-invalid'))).toEqual([true, true, false])
-    expect(rows()[0].find('.od-error').exists()).toBe(true)
+    // The two V_peak copies are one figure, which either point's error tints.
+    expect(rows().map((row) => row.classes('od-invalid'))).toEqual([true, false])
+    expect(rows()[0].find('.od-error').text()).toContain('2 of its 2 points have errors')
     await rows()[0].find('[aria-label="details"]').trigger('click')
     expect(rows()[0].find('.od-detail').text()).toMatch(/plot_type\s*\(none\)/)
   })
@@ -231,5 +233,184 @@ describe("DataItemsSection, PhLynx's preset", () => {
     wrapper.unmount()
     mountSection({ protocol_info: DOCUMENT.protocol_info }, { columns: 'phlynx' })
     expect(wrapper.find('.od-empty').text()).toBe('No data_items.')
+  })
+})
+
+describe('DataItemsSection, figures', () => {
+  const point = (experiment, value) => ({ data_item_name: `I_e${experiment + 1}`, data_type: 'constant', unit: 'nA', operands: ['i_Na/i_Na'], operation: 'min', value, std: 0.1, experiment_idx: experiment, subexperiment_idx: 1 })
+  const IV = {
+    protocol_info: { pre_times: [0, 0, 0], sim_times: [[1, 2], [1, 2], [1, 2]], params_to_change: { 'm/V_step': [[-80, -40], [-80, -20], [-80, 0]] } },
+    data_items: [point(0, -1.2), point(1, -2.5), PEAK],
+  }
+
+  /**
+   * Pastes a CSV into a figure's import box.
+   *
+   * @param {import('@vue/test-utils').DOMWrapper} row
+   * @param {string} text
+   */
+  async function paste(row, text) {
+    await row.findAll('button').find((button) => button.text() === 'Paste').trigger('click')
+    await row.find('[aria-label="pasted CSV"]').setValue(text)
+  }
+
+  it("lists a figure's points as one row, summed up, with a table of them in its details", async () => {
+    mountSection(IV)
+    expect(rows()).toHaveLength(2)
+    expect(rows()[0].find('[aria-label="name"]').element.value).toBe('i_Na/i_Na (min)')
+    expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['2 points', '', '2 experiments', 'sub 2'])
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    expect(rows()[0].find('[data-testid="od-figure-note"]').text()).toContain('2 data items plotted together')
+    expect(rows()[0].findAll('[data-testid="od-point-row"]')).toHaveLength(2)
+  })
+
+  it('sets what the points share on each, and names the figure on each', async () => {
+    mountSection(IV)
+    await change(rows()[0], 'operation', 'max')
+    expect(lastDocument().data_items.slice(0, 2).map((item) => item.operation)).toEqual(['max', 'max'])
+    await change(rows()[0], 'name', 'I–V')
+    expect(lastDocument().data_items.slice(0, 2).map((item) => item.item_name_for_plotting)).toEqual(['I–V', 'I–V'])
+    expect(lastDocument().data_items[2]).toEqual(PEAK)
+  })
+
+  it("edits, adds and removes points, and selects a point's item", async () => {
+    mountSection(IV)
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    const points = () => rows()[0].findAll('[data-testid="od-point-row"]')
+    await change(points()[1], 'point value', '-2.4')
+    expect(lastDocument().data_items[1].value).toBe(-2.4)
+    await points()[1].trigger('click')
+    expect(wrapper.emitted('select').at(-1)).toEqual([1])
+    await rows()[0].findAll('button').find((button) => button.text() === 'Add point').trigger('click')
+    expect(lastDocument().data_items[2]).toMatchObject({ data_item_name: 'I_e3', experiment_idx: 2, subexperiment_idx: 1, operation: 'min' })
+    await points()[0].find('[aria-label="remove point"]').trigger('click')
+    expect(lastDocument().data_items.map((item) => item.data_item_name)).toEqual(['I_e2', 'V_peak'])
+  })
+
+  it('places pasted points where the input is nearest their x, shows them, and applies them', async () => {
+    mountSection(IV)
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await paste(rows()[0], 'V,I\n-39.5,-1.1\n-20.2,-2.6\n0.4,-1.8\n30,-1')
+    const preview = rows()[0].findAll('[data-testid="od-csv-preview"] tbody tr').map((row) => row.findAll('td').at(-1).text())
+    expect(preview).toEqual(['Experiment 1, sub 2', 'Experiment 2, sub 2', 'Experiment 3, sub 2', 'no place where m/V_step is near 30'])
+    await change(rows()[0], 'std of every point', '0.2')
+    await rows()[0].findAll('button').find((button) => button.text() === 'Apply').trigger('click')
+    const items = lastDocument().data_items
+    expect(items.map((item) => [item.data_item_name, item.experiment_idx, item.value, item.std])).toEqual([
+      ['I_e1', 0, -1.1, 0.2],
+      ['I_e2', 1, -2.6, 0.2],
+      ['I_e3', 2, -1.8, 0.2],
+      ['V_peak', 1, 20, 1.5],
+    ])
+  })
+
+  it('adds a time series and resamples a pasted one onto obs_dt', async () => {
+    mountSection(IV)
+    await wrapper.findAll('button').find((button) => button.text() === 'Add time series').trigger('click')
+    expect(lastDocument().data_items[3]).toMatchObject({ data_type: 'series', value: [], plot_type: 'series' })
+    await wrapper.setProps({ document: lastDocument() })
+    const trace = rows()[2]
+    expect(trace.find('[data-testid="od-series-summary"]').text()).toContain('No samples yet')
+    await paste(trace, '0,0\n0.1,1\n0.2,4')
+    expect(trace.find('[aria-label="obs_dt"]').element.value).toBe('0.1')
+    await trace.findAll('button').find((button) => button.text() === 'Apply').trigger('click')
+    expect(lastDocument().data_items[3]).toMatchObject({ value: [0, 1, 4], std: 1, obs_dt: 0.1 })
+  })
+
+  it('lists the points read-only, with no import', async () => {
+    mountSection(IV, { columns: 'phlynx' })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    expect(rows()[0].findAll('[data-testid="od-point-row"]')[1].text()).toContain('-2.5')
+    expect(wrapper.find('input, select, textarea').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((button) => ['Paste', 'Add point'].includes(button.text()))).toBe(false)
+  })
+})
+
+describe('DataItemsSection, data items from a CSV', () => {
+  const IV = { protocol_info: { pre_times: [0, 0], sim_times: [[1, 2], [1, 2]], params_to_change: { 'm/V_step': [[-80, -40], [-80, 0]] } }, data_items: [PEAK] }
+
+  it('adds a data item per row, sharing the variable, operation and unit chosen, where the input is nearest x', async () => {
+    mountSection(IV)
+    await wrapper.findAll('button').find((button) => button.text() === 'Import data items from CSV').trigger('click')
+    const form = () => wrapper.find('[data-testid="od-new-figure"]')
+    await form().findAll('button').find((button) => button.text() === 'Paste').trigger('click')
+    await form().find('[aria-label="pasted CSV"]').setValue('V,I,sd\n-40,-1.2,0.1\n0.3,-0.4,0.05')
+    await form().find('[aria-label="in sub-experiment"]').setValue('1')
+    // Not before a variable is picked.
+    expect(form().findAll('button').find((button) => button.text() === 'Add data items').attributes('disabled')).toBeDefined()
+    wrapper.findAllComponents(VariableCell).at(-1).vm.$emit('update:modelValue', 'i_Na/i_Na')
+    await wrapper.vm.$nextTick()
+    await form().find('[aria-label="figure operation"]').setValue('min')
+    await form().find('[aria-label="figure unit"]').setValue('nA')
+    await form().findAll('button').find((button) => button.text() === 'Add data items').trigger('click')
+    expect(lastDocument().data_items.slice(1)).toEqual([
+      expect.objectContaining({ data_item_name: 'i_Na_min_e1', operands: ['i_Na/i_Na'], operation: 'min', unit: 'nA', value: -1.2, std: 0.1, experiment_idx: 0, subexperiment_idx: 1 }),
+      expect.objectContaining({ data_item_name: 'i_Na_min_e2', value: -0.4, std: 0.05, experiment_idx: 1, subexperiment_idx: 1 }),
+    ])
+    expect(wrapper.find('[data-testid="od-new-figure"]').exists()).toBe(false)
+  })
+})
+
+describe('DataItemsSection, rows placed in order', () => {
+  it("puts rows in an experiment's sub-experiments when the protocol has no input to match and too few experiments", async () => {
+    const document = { protocol_info: { pre_times: [0], sim_times: [[1, 1, 1]], params_to_change: {} }, data_items: [{ ...PEAK, experiment_idx: 0 }] }
+    mountSection(document)
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await rows()[0].findAll('button').find((button) => button.text() === 'Paste').trigger('click')
+    await rows()[0].find('[aria-label="pasted CSV"]').setValue('1,10\n2,20\n3,30')
+    const placed = () => rows()[0].findAll('[data-testid="od-csv-preview"] tbody tr').map((row) => row.findAll('td').at(-1).text())
+    expect(placed()).toEqual(['Experiment 1, sub 1', 'Experiment 1, sub 2', 'Experiment 1, sub 3'])
+    await rows()[0].find('[aria-label="in sub-experiment"]').setValue('0')
+    expect(placed().at(-1)).toBe('no place left: these choices give 1 place for 3 rows')
+  })
+})
+
+describe('DataItemsSection, a reference to divide by', () => {
+  const vocabulary = readObsDataOptions({
+    operations: ['mean', 'mean_over_reference'],
+    operation_operands: { mean_over_reference: { names: ['x'], variadic: false } },
+    operation_kwargs_schema: { mean_over_reference: [{ name: 'reference', default: null, type: 'string' }] },
+  })
+  const ratio = (sub, value) => ({ data_item_name: `I_rel_s${sub + 1}`, data_type: 'constant', unit: 'dimensionless', operands: ['i_Na/i_Na'], operation: 'mean_over_reference', value, std: 0.05, experiment_idx: 0, subexperiment_idx: sub })
+  const RATIOS = { protocol_info: { pre_times: [0], sim_times: [[1, 1, 1]], params_to_change: {} }, data_items: [ratio(1, 0.8), ratio(2, 0.6)] }
+
+  it("takes a number or an item's name in a kwarg of no default, operands or not", async () => {
+    mountSection(RATIOS, { vocabulary })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    const field = rows()[0].find('input[aria-label="reference"]')
+    expect(field.attributes('list')).toBeDefined()
+    await field.setValue('0.5')
+    await field.trigger('change')
+    expect(lastDocument().data_items.map((item) => item.operation_kwargs)).toEqual([{ reference: 0.5 }, { reference: 0.5 }])
+  })
+
+  it('makes a reference of weight 0 and sets every point to it', async () => {
+    mountSection(RATIOS, { vocabulary })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await rows()[0].findAll('button').find((button) => button.text().startsWith('Make a reference for reference')).trigger('click')
+    expect(rows()[0].find('[aria-label="reference operation"]').element.value).toBe('mean')
+    await rows()[0].findAll('button').find((button) => button.text() === 'Add reference').trigger('click')
+    expect(lastDocument().data_items.map((item) => [item.data_item_name, item.weight, item.operation_kwargs])).toEqual([
+      ['I_rel_s2_ref', 0, undefined],
+      ['I_rel_s2', undefined, { reference: 'I_rel_s2_ref' }],
+      ['I_rel_s3', undefined, { reference: 'I_rel_s2_ref' }],
+    ])
+  })
+})
+
+describe('DataItemsSection, a reference for one of several kwargs', () => {
+  it('names the kwarg in the button when there is one, else picks it in the form', async () => {
+    const vocabulary = readObsDataOptions({
+      operations: ['mean', 'ratio'],
+      operation_operands: { ratio: { names: ['x'], variadic: false } },
+      operation_kwargs_schema: { ratio: [{ name: 'numerator', default: null, type: 'string' }, { name: 'denominator', default: null, type: 'string' }] },
+    })
+    const item = { data_item_name: 'r', data_type: 'constant', unit: 'dimensionless', operands: ['i_Na/i_Na'], operation: 'ratio', value: 1, std: 1 }
+    mountSection({ protocol_info: { pre_times: [0], sim_times: [[1, 1]], params_to_change: {} }, data_items: [item] }, { vocabulary })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    const button = rows()[0].findAll('button').find((entry) => entry.text().startsWith('Make a reference'))
+    expect(button.text()).toBe('Make a reference…')
+    await button.trigger('click')
+    expect(rows()[0].findAll('[aria-label="reference kwarg"] option').map((option) => option.text())).toEqual(['numerator', 'denominator'])
   })
 })

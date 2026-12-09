@@ -16,6 +16,29 @@
 - Prediction items no longer warn that an operation or a sub-experiment needs circulatory_autogen #536: libcuflynx
   0.8.0, which CUFLynx requires, takes them. `findPredictionItemLimits` is gone.
 
+- Data items plotted together (those sharing an `item_name_for_plotting`, by default the trace name and operation)
+  are one row in the editor, such as the points of an I–V curve: what they share is edited once, for each of them, and
+  their details open on a table of their points (place, value, std, name), with Add point. obs_data is unchanged:
+  each point is its own data item. A lone item is the row it was.
+- Points come from a CSV, a file or pasted: `x, value[, std]` rows, each put in the experiment and sub-experiment
+  where a protocol input is nearest its x, or, with no input, in order through the experiments or one experiment's
+  sub-experiments. A preview shows where each row goes, and why a row goes nowhere. "Import data items from CSV", under
+  the list, makes a whole set at once from the variable, operation and unit they share.
+- A series with its values in the file is a row too, no longer kept as it is: "Add time series" starts one, and a
+  CSV of `t, value[, std]` gives its samples, resampled to obs_dt from the start of the sub-experiment.
+- A kwarg of no default (None) takes a number or another data item's name, whatever the operation's operands, as CA
+  resolves a name in any kwarg: a func that reduces its operand and divides by a reference item
+  (`f(x, denominator=None)`) is one data item a point. Such a kwarg's type is `number_or_data_item`.
+- "Make a reference…", in a group's details, adds the data item such a kwarg names, of weight 0 so it isn't scored, one
+  per experiment the points are in, before them, and sets the kwarg on every point (`setFigureReference`).
+- Points added to an item of no operands stay one group: CA names such an item's group from its own name, so the
+  points are given the group's `item_name_for_plotting`.
+- A row warns when circulatory_autogen can't label its plots, a trace name of more than one underscore, which leaves a
+  calibration's figures unwritten (`findPlotLabelProblem`; a warning of `validateDataItems`).
+- Core: `listDataFigures`, `updateDataFigure`, `setFigurePoints`, `removeDataFigure`, `countItemsInNoFigure`;
+  `parseFigureCsv`, `matchRowsToInput`, `listInputPlaces`, `listOrderedPlaces`, `chooseOrderedPlaces`,
+  `findMedianStep`, `resampleSeries`, `setFigureReference`; `nameDataItemForPlotting`, `findPlotLabelProblem`, `editDataItems` and `readInputValue` are exported.
+
 ## 0.6.1 (2026-12-04)
 
 A host that reads data-item rows (`listDataItems`, `createDataItem`) reads `dataReference` where it read `source`.

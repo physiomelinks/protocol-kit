@@ -155,6 +155,49 @@ function defaultItemName(traceName, operation) {
 }
 
 /**
+ * Names the group a data item is plotted in, as CA does: its item_name_for_plotting, else its trace's name and its
+ * operation. Items sharing it are one figure.
+ *
+ * @param {Object} item - A data item, as obs_data has it.
+ * @returns {string}
+ */
+export function nameDataItemForPlotting(item) {
+  let entry
+  try {
+    entry = migrateLegacyKeys(isMapping(item) ? item : {}, 0)
+  } catch {
+    entry = { ...item }
+  }
+  if (!isMissing(entry.item_name_for_plotting)) return formatCell(entry.item_name_for_plotting)
+  const traceName = isMissing(entry.trace_name_for_plotting) ? defaultTraceName(entry) : entry.trace_name_for_plotting
+  return defaultItemName(traceName, entry.operation)
+}
+
+/**
+ * Says why circulatory_autogen can't label an item's plots, as it refuses when it saves a calibration's figures: the
+ * name it plots the item under, its trace label (else its first operand, or its own name), has more than one
+ * underscore, which its LaTeX labels can't take.
+ *
+ * @param {Object} item - A data item, as obs_data has it.
+ * @returns {string|null} Why, or null when CA can label it.
+ */
+export function findPlotLabelProblem(item) {
+  let entry
+  try {
+    entry = migrateLegacyKeys(isMapping(item) ? item : {}, 0)
+  } catch {
+    entry = { ...item }
+  }
+  const isGiven = !isMissing(entry.trace_name_for_plotting) && formatCell(entry.trace_name_for_plotting) !== ''
+  const traceName = isGiven ? formatCell(entry.trace_name_for_plotting) : defaultTraceName(entry)
+  const label = traceName || nameDataItemForPlotting(entry)
+  if ((label.match(/_/g) ?? []).length <= 1) return null
+  return isGiven
+    ? `Its trace label ${formatPythonRepr(label)} has more than one underscore, so circulatory_autogen can't label its plots, and leaves a calibration's figures unwritten: change it (in its details) to one underscore at most.`
+    : `circulatory_autogen labels its plots ${formatPythonRepr(label)}, which has more than one underscore, so it can't, and leaves a calibration's figures unwritten: set its trace label (in its details) with one underscore at most.`
+}
+
+/**
  * Brings a data item's legacy keys up to date, as CA's migrate_legacy_obs_item_keys does for data_items.
  *
  * @param {Object} item
@@ -642,6 +685,8 @@ export function validateDataItems(document, { vocabulary = DATA_ITEM_VOCABULARY 
     const name = item.data_item_name ?? item.variable
     const where = `data_items[${index}] ('${formatCell(name ?? '<unknown>')}')`
     if (Object.hasOwn(item, 'source')) itemWarnings[index].push(...findSourceKeys([item], where))
+    const labelProblem = findPlotLabelProblem(item)
+    if (labelProblem) itemWarnings[index].push(`${where}: ${labelProblem}`)
     const experiment = item.experiment_idx ?? 0
     const sub = item.subexperiment_idx ?? 0
     if (simTimes && Number.isInteger(experiment) && Number.isInteger(sub)) {

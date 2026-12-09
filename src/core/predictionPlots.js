@@ -484,7 +484,7 @@ export function validatePredictionPlots(document) {
  * @param {number} experiment
  * @returns {{value: number, reason: string|null}} NaN, and why, when it isn't a number.
  */
-function readInput(info, { params_to_change: key, subexperiment_idx: sub, reduce }, experiment) {
+export function readInputValue(info, { params_to_change: key, subexperiment_idx: sub, reduce }, experiment) {
   const value = info.params_to_change?.[key]?.[experiment]?.[sub]
   if (typeof value === 'number') return { value, reason: null }
   if (typeof value !== 'string') return { value: NaN, reason: `${key} has no value in sub-experiment ${sub + 1}.` }
@@ -568,8 +568,8 @@ export function computePlotSeries(document, features) {
       result.experiments.push(experiment)
       const yFeature = byGroup.get(plot.y)?.get(experiment)
       const xFeature = isAgainstFeature ? byGroup.get(plot.x)?.get(experiment) : null
-      const xInput = isAgainstFeature ? null : readInput(info, plot.x, experiment)
-      const seriesInput = plot.series ? readInput(info, plot.series, experiment) : null
+      const xInput = isAgainstFeature ? null : readInputValue(info, plot.x, experiment)
+      const seriesInput = plot.series ? readInputValue(info, plot.series, experiment) : null
       const x = isAgainstFeature ? (xFeature?.value ?? NaN) : xInput.value
       const y = yFeature?.value ?? NaN
       const inputReason = xInput?.reason ?? seriesInput?.reason

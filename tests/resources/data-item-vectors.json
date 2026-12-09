@@ -6961,7 +6961,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -6988,12 +6988,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "dV_dt_thresh",
@@ -7033,7 +7033,7 @@
      {
       "name": "baseline_voltage",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7049,7 +7049,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7065,7 +7065,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7182,7 +7182,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7198,7 +7198,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7214,12 +7214,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7382,12 +7382,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "dV_dt_thresh",
@@ -7493,12 +7493,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7523,7 +7523,7 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7559,12 +7559,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,
@@ -7600,12 +7600,12 @@
      {
       "name": "spike_min_thresh",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      },
      {
       "name": "distance",
       "default": null,
-      "type": "number"
+      "type": "number_or_data_item"
      }
     ],
     "acceptsAny": false,

@@ -216,6 +216,25 @@ of them together (names repeated across data and prediction items). It warns of 
 It checks against `DATA_ITEM_VOCABULARY`, or a host's own: `readObsDataOptions` reads CUFLynx's
 `/api/obs_data/options`, user funcs included.
 
+The data items CA plots together, those sharing an `item_name_for_plotting`, are listed as one group, such as the
+points of an I–V curve, without changing the document:
+
+```js
+import { listDataFigures, matchRowsToInput, parseFigureCsv, setFigurePoints, updateDataFigure } from '@physiomelinks/protocol-kit'
+
+const [iv] = listDataFigures(document) // { name, kind: 'points'|'series', shared, mixed, points: [{ index, experiment, subexperiment, value, std, ... }] }
+let edited = updateDataFigure(document, iv, { unit: 'nA' }) // on each of its items
+const { rows } = parseFigureCsv('V,I,sd\n-40,-1.2,0.1\n-20,-2.5,0.1') // x, value[, std]
+const { matched } = matchRowsToInput(edited, rows, { key: 'membrane/V_step', sub: 1 }) // sub: 'any' for every one
+edited = setFigurePoints(edited, iv, matched.map(({ row, experiment, subexperiment }) => ({ experiment, subexperiment, value: row.value, std: row.std })))
+```
+
+`setFigurePoints` changes the points given with an `index`, adds the others after the group, copying its first item
+but for its own keys, and removes the rest; a new point is named for its place (`<stem>_e2`, `_e2s3` when points share
+an experiment). `matchRowsToInput` puts a row where the input is nearest its x, within half the gap to the next value,
+and says which rows match none, several places, or a place taken. `listOrderedPlaces` lists the places rows go in by
+their order, and `resampleSeries` puts a `t, value[, std]` trace on a series' obs_dt steps.
+
 #### Features and prediction plots
 
 ```js
@@ -347,9 +366,14 @@ chevron the operands (each labelled `x1`, `x2`... as CA's func names them, `time
 unit, weight, `cost_type` (the default named) and its kwargs, `plot_type`, the operation's kwargs (another item's name
 for an operation of no operands), data_reference (where the data came from; an item's `source` is read as it, as
 CA #618 reads it) and comment. A row CA would refuse is tinted red and says why, read-only
-too; one whose operation CA can't differentiate is tinted orange, with CUFLynx's warning. An item a row can't hold (a
-series, a frequency, a distribution, an operation the vocabulary hasn't) is kept as it is, and counted: "N
-non-editable item(s) (series / frequency / custom operation) will be preserved unchanged." Its columns are keys of
+too; one whose operation CA can't differentiate is tinted orange, with CUFLynx's warning. Data items plotted together
+(one `item_name_for_plotting`) are one row, "N points": what they share is edited once, and their details open on a
+table of their points with Add point. Points come from a CSV, a file or pasted (`x, value[, std]`), put where a
+protocol input is nearest x or in order, shown before they are applied; "Import data items from CSV", under the list,
+makes a set at once, and "Add time series" a series whose samples a `t, value[, std]` CSV gives. An item a row can't
+hold (a frequency, a distribution, an operation the vocabulary hasn't, a series read from files) is kept as it is, and
+counted: "N non-editable item(s) (frequency / custom operation / series read from files) will be preserved
+unchanged." Its columns are keys of
 `DATA_ITEM_COLUMNS` (`name`, `value`, `std`, `operation`, `experiment`, `subexperiment`, `operands`, `traceName`,
 `unit`, `weight`, `cost`, `plot`, `operationKwargs`, `dataReference` (`source` is read as it), `comment`, and `differentiable` for the tint), and the
 presets (`DATA_ITEM_COLUMN_PRESETS`) name them:

@@ -254,13 +254,14 @@ function fillIndices(items) {
 }
 
 /**
- * Applies an edit to a copy of a document's data items, then fills in their indices (fillIndices).
+ * Applies an edit to a copy of a document's data items, then fills in their indices (fillIndices), so several changes
+ * give one document.
  *
  * @param {Object|Array|null} document
  * @param {Function} edit - Called with the copy of the items, to change in place.
  * @returns {Object|Array} A bare list stays one; an object keeps the key it had them under.
  */
-function editItems(document, edit) {
+export function editDataItems(document, edit) {
   if (Array.isArray(document)) {
     const items = copy(document)
     edit(items)
@@ -283,7 +284,7 @@ function editItems(document, edit) {
  * @param {Object} row - As createDataItem gives, filled in.
  * @returns {Object|Array}
  */
-export const addDataItem = (document, row) => editItems(document, (items) => items.push(buildDataItem({ ...row, original: null })))
+export const addDataItem = (document, row) => editDataItems(document, (items) => items.push(buildDataItem({ ...row, original: null })))
 
 /**
  * Changes a data item. A renamed one is renamed in the other data items' operation_kwargs that named it, when no other
@@ -299,7 +300,7 @@ export function updateDataItem(document, index, change) {
   if (!isMapping(current)) return document
   const row = { ...readDataItem(current), ...change, original: current }
   const before = readDataItem(current).name
-  return editItems(document, (items) => {
+  return editDataItems(document, (items) => {
     items[index] = buildDataItem(row)
     const isUnique = !items.some((item) => isMapping(item) && String(item.data_item_name ?? item.variable ?? '') === before)
     if (row.name === before || !before || !isUnique) return
@@ -320,5 +321,5 @@ export function updateDataItem(document, index, change) {
 export function removeDataItem(document, index) {
   const items = listItems(document)
   if (!Array.isArray(items) || index < 0 || index >= items.length) return document
-  return editItems(document, (edited) => edited.splice(index, 1))
+  return editDataItems(document, (edited) => edited.splice(index, 1))
 }

@@ -205,14 +205,14 @@ def check(checker, *args):
 
 def kwarg_type(default, takes_no_operands):
     """The input a kwarg takes in an editor, from its default: with none, another item's name for an operation of no
-    operands (as CUFLynx's obs_options has it), else a number."""
+    operands (as CUFLynx's obs_options has it), else a number or another item's name."""
     if isinstance(default, bool):
         return "boolean"
     if isinstance(default, (int, float)):
         return "number"
     if isinstance(default, str):
         return "string"
-    return "data_item" if takes_no_operands else "number"
+    return "data_item" if takes_no_operands else "number_or_data_item"
 
 
 def read_kwargs(func, names, takes_no_operands=False):

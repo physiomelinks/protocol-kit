@@ -63,7 +63,8 @@ describe('ObsDataEditor', () => {
 
   it("shows a selected data item's experiment, its sub-experiment tinted", async () => {
     const document = readFixture('prediction_items_536_obs_data.json')
-    document.data_items.push({ ...document.data_items[0], data_item_name: 'V_late', experiment_idx: 1, subexperiment_idx: 1 })
+    // Its own figure, as it names one: a copy of an item would be a point of that item's figure.
+    document.data_items.push({ ...document.data_items[0], data_item_name: 'V_late', item_name_for_plotting: 'late', experiment_idx: 1, subexperiment_idx: 1 })
     mountEditor(document)
     const timeline = () => wrapper.findComponent(ProtocolInfoEditor)
     expect(timeline().props()).toMatchObject({ activeExp: 0, highlightExp: null, highlightSubexp: null })

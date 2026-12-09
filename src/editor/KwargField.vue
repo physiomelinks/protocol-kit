@@ -8,6 +8,13 @@
       <option value="">—</option>
       <option v-for="name in referenceOptions" :key="name" :value="name">{{ name }}</option>
     </select>
+    <!-- A func's argument of no default takes a number or, as CA resolves a name in any, another item: either typed. -->
+    <template v-else-if="field.type === 'number_or_data_item'">
+      <input type="text" :value="formatValue(shown, '')" :aria-label="field.name" :list="listId" placeholder="a number, or an item's name" @change="(event) => change(event.target.value)" />
+      <datalist :id="listId">
+        <option v-for="name in references" :key="name" :value="name"></option>
+      </datalist>
+    </template>
     <input
       v-else
       :type="field.type === 'number' ? 'number' : 'text'"
@@ -24,14 +31,15 @@
  * One keyword argument of an item's operation or cost func, as CUFLynx's dialog edits it: a checkbox for a boolean,
  * another item's name for an operation of no operands, else a number or text, shown at its default until set.
  */
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 const props = defineProps({
-  // `{ name, default, type }`, type 'boolean', 'number', 'string', 'data_item', or 'any' for one the func doesn't name.
+  // `{ name, default, type }`, type 'boolean', 'number', 'string', 'data_item', 'number_or_data_item', or 'any' for one
+  // the func doesn't name.
   field: { type: Object, required: true },
   // Its value in the item; undefined when unset.
   modelValue: { type: [String, Number, Boolean, Object, Array], default: undefined },
-  // The names a 'data_item' argument may take.
+  // The names a 'data_item' or 'number_or_data_item' argument may take.
   references: { type: Array, default: () => [] },
   // Says what it is, in its tooltip: 'operation kwarg' or 'cost_kwargs'.
   title: { type: String, default: 'operation kwarg' },
@@ -39,6 +47,7 @@ const props = defineProps({
 })
 // Emits the value to set, or undefined to unset it.
 const emit = defineEmits(['update:modelValue'])
+const listId = `${useId()}-items`
 
 const shown = computed(() => (props.modelValue === undefined ? props.field.default : props.modelValue))
 // The other items, and the name stored when it is none of them, so a dangling reference shows, and stays.
