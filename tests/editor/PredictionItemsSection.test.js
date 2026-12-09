@@ -48,7 +48,8 @@ const rows = () => wrapper.findAll('[data-testid="od-prediction-row"]')
 async function change(row, label, value) {
   const field = row.find(`[aria-label="${label}"]`)
   await field.setValue(value)
-  await field.trigger('change')
+  // setValue fires a select's change itself; a second would read a value a re-render has put back.
+  if (field.element.tagName !== 'SELECT') await field.trigger('change')
 }
 
 describe('resolvePredictionItemColumns', () => {
@@ -73,8 +74,24 @@ describe('PredictionItemsSection', () => {
     expect(holding.find('[aria-label="sub"]').element.value).toBe('0')
     expect(peak.find('[aria-label="operation"]').element.value).toBe('min_in_range')
     expect(rows().map((row) => row.find('.od-chip').exists())).toEqual([false, false, false, false, false, true])
-    // It warns of what needs CA #536.
-    expect(wrapper.find('.od-warn').text()).toContain('prediction items use an operation or a sub-experiment')
+    // libcuflynx 0.8 takes an operation and a sub-experiment, so nothing warns of them.
+    expect(wrapper.find('.od-warn').exists()).toBe(false)
+  })
+
+  it('names experiments and sub-experiments as the timeline does, keeping their indices', () => {
+    mountSection(readFixture('prediction_items_536_obs_data.json'))
+    const peak = rows()[2]
+    expect(peak.findAll('[aria-label="exp"] option').map((option) => option.text())).toEqual(['V_step -20', 'V_step 0, half g_Na'])
+    expect(peak.findAll('[aria-label="sub"] option').map((option) => option.text())).toEqual(['(last)', '1 · 0–50 s', '2 · 50–250 s'])
+    expect(peak.find('[aria-label="sub"]').element.value).toBe('1')
+  })
+
+  it('describes the operation, and opens the details of one with settings', async () => {
+    mountSection(readFixture('prediction_items_536_obs_data.json'))
+    await change(rows()[0], 'operation', 'max_in_range')
+    await wrapper.setProps({ document: lastDocument() })
+    expect(rows()[0].find('[data-testid="od-operation-help"]').text()).toMatch(/^max_in_range The largest value in a window/)
+    expect(rows()[0].find('[aria-label="operation"] option[value="max_in_range"]').attributes('title')).toMatch(/^The largest value/)
   })
 
   it('edits one item in its place, keeping the others and its held-out data', async () => {
@@ -153,7 +170,7 @@ describe('PredictionItemsSection', () => {
   it('lists them read-only when the host says so, and says there are none', () => {
     mountSection(readFixture('prediction_items_536_obs_data.json'), { readOnly: true })
     expect(wrapper.find('input, select').exists()).toBe(false)
-    expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['membrane/V', 'mV', '—', '0', '(last)', '(none)'])
+    expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['membrane/V', 'mV', '—', 'V_step -20', '(last)', '(none)'])
     wrapper.unmount()
     mountSection({ protocol_info: { pre_times: [0], sim_times: [[1]], params_to_change: {} } })
     expect(wrapper.find('.od-empty').text()).toBe('No prediction_items. Add one below.')

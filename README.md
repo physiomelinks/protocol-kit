@@ -127,7 +127,7 @@ Every function takes and gives plain JSON-like values; edits never change the do
 | `operations` | Computes the operations a feature can take as CA's funcs do, to the bit, and the samples a range takes. | `applyOperation`, `sumPairwise`, `computeMean`, `sliceRange`, `sliceRangeBounds`, `COMPUTED_OPERATIONS`, `OperationError` |
 | `features` | Computes a run's features from each sub-experiment's samples: its prediction items' as CA's features_from_segments does, its data items' as its cost loop does. | `computeFeatures`, `computeDataItemFeatures` |
 | `predictionPlots` | Edits and checks a document's prediction plots, and pairs features into their points. | `addPredictionPlot`, `updatePredictionPlot`, `removePredictionPlot`, `validatePredictionPlots`, `listFeatureGroups`, `computePlotSeries`, `listPlotExperiments`, `findPlotsLosingInput`, `PREDICTION_PLOT_KINDS`, `PREDICTION_PLOT_KIND_KEYS`, `INPUT_REDUCTIONS` |
-| `predictionValidation` | Checks prediction items as CA #536 does, with its messages, then each range for the run's `dt`. | `readPredictionItemsAsCircAutogen`, `validatePredictionItems`, `checkOperationRange`, `findPredictionItemLimits`, `readPredictionItem`, `nameItemForPlotting`, `PREDICTION_ITEM_KEYS` |
+| `predictionValidation` | Checks prediction items as CA #536 does, with its messages, then each range for the run's `dt`. | `readPredictionItemsAsCircAutogen`, `validatePredictionItems`, `checkOperationRange`, `readPredictionItem`, `nameItemForPlotting`, `PREDICTION_ITEM_KEYS` |
 | `dataItems` | Edits a document's data items, each read as a form's row and written back as CUFLynx's editor did. | `listDataItems`, `isRowDataItem`, `addDataItem`, `updateDataItem`, `removeDataItem`, `readDataItem`, `buildDataItem`, `createDataItem`, `DATA_ITEM_FIELDS` |
 | `dataItemValidation` | Checks data items as CA #536 reads them, with its messages, then each for an editor: kwargs, references, experiments. | `readDataItemsAsCircAutogen`, `validateDataItems`, `checkOperationKwargs`, `checkCostKwargs`, `checkDataItemReferences`, `DATA_ITEM_KEYS` |
 | `dataItemVocabulary` | CA #536's data types, plot types, default cost, operations and cost funcs, for an editor to offer. | `DATA_ITEM_VOCABULARY`, `readObsDataOptions`, `DATA_TYPES`, `PLOT_TYPES`, `DEFAULT_COST_TYPE`, `DATA_ITEM_OPERATIONS`, `DATA_ITEM_COST_TYPES` |
@@ -378,11 +378,13 @@ exports `ProtocolCellEditor`, `InlineNumber`, `NumberInput`, `VariablePicker`, `
 `PREDICTION_ITEM_COLUMNS`, `PREDICTION_ITEM_COLUMN_PRESETS`, `resolvePredictionItemColumns`, `searchVariables`,
 `splitVariableName`, `isSettable`, `VariableName` (a `component/variable` name cut from its component first, so the
 variable's own name stays in view), and the help texts the sections show: `SECTION_HELP` (each section's summary and
-detail), `DATA_ITEM_HELP`, `PREDICTION_ITEM_HELP` and `PREDICTION_PLOT_HELP` (each field's tooltip). The editor
+detail), `DATA_ITEM_HELP`, `PREDICTION_ITEM_HELP` and `PREDICTION_PLOT_HELP` (each field's tooltip), and `OPERATION_HELP` and
+`describeOperation` (what each of CA's operations gives). The editor
 registers PrimeVue's tooltip directive itself.
 
 Each section's heading is its raw key, with what it holds in plain words and an info button whose tooltip says more.
-Each column and field name has a tooltip saying what it means. A variable's search list is at least 26rem wide however
+Each column and field name has a tooltip saying what it means, and each operation one saying what it gives. An item's
+experiment and sub-experiment are labelled as the timeline names them. A variable's search list is at least 26rem wide however
 narrow its box.
 
 **CSS variables.** The components use the PrimeVue theme's tokens, so they follow the host's theme, light or dark. Each

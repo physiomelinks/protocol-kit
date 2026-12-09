@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { checkOperationRange, findPredictionItemLimits, isRangeOperation, readOperation, validatePredictionItems } from '../../src/core/predictionValidation.js'
+import { checkOperationRange, isRangeOperation, readOperation, validatePredictionItems } from '../../src/core/predictionValidation.js'
 
 const RESOURCES = join(__dirname, '../resources')
 const readFixture = (fileName) => JSON.parse(readFileSync(join(RESOURCES, fileName), 'utf8'))
@@ -58,7 +58,7 @@ describe('validatePredictionItems', () => {
       "prediction_items[3] ('rel'): operation_kwargs 'of' references data_item 'V_rest'. A prediction item's operation_kwargs may reference earlier prediction_items only.",
     ])
     expect(errors).toEqual([...itemErrors.flat(), expect.stringMatching(/^Duplicate 'data_item_name' in obs_data: 'V_rest' x2 \(in data_items, prediction_items\)/)])
-    expect(warnings).toHaveLength(1)
+    expect(warnings).toEqual([])
   })
 
   it('checks only the fractions without a dt', () => {
@@ -72,14 +72,3 @@ describe('validatePredictionItems', () => {
   })
 })
 
-describe('findPredictionItemLimits', () => {
-  it('names the items that need circulatory_autogen #536', () => {
-    expect(findPredictionItemLimits(readFixture('prediction_items_536_obs_data.json'))).toEqual([
-      '5 prediction items use an operation or a sub-experiment (i_Na_holding, I_peak_e0, I_peak_e1, V_step_e1, I_late_e1), so it needs circulatory_autogen with #536; ' +
-        'released libcuflynx 0.7.3 and current CUFLynx reject this file.',
-    ])
-    expect(findPredictionItemLimits({ prediction_items: [{ data_item_name: 'a', subexperiment_idx: 0 }] })[0]).toMatch(/^A prediction item uses an operation or a sub-experiment \(a\)/)
-    expect(findPredictionItemLimits(readFixture('SN_simple_obs_data.json'))).toEqual([])
-    expect(findPredictionItemLimits(null)).toEqual([])
-  })
-})

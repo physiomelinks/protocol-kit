@@ -81,7 +81,7 @@ describe('PredictionPlotsSection', () => {
     expect(plot.findAll('[aria-label="y"] option').map((option) => option.text())).toEqual(['I_peak', 'V_step'])
     expect(plot.findAll('[aria-label="x input"] option').map((option) => option.text())).toEqual(['clamp/V_cmd'])
     expect(plot.find('[aria-label="x sub-experiment"]').element.value).toBe('1')
-    expect(plot.findAll('[aria-label="x sub-experiment"] option').map((option) => option.text())).toEqual(['0', '1'])
+    expect(plot.findAll('[aria-label="x sub-experiment"] option').map((option) => option.text())).toEqual(['1', '2'])
     expect(plot.find('[aria-label="series"]').element.value).toBe('')
     expect(plot.classes()).not.toContain('od-invalid')
   })
@@ -106,6 +106,17 @@ describe('PredictionPlotsSection', () => {
     expect(lastDocument().prediction_plots[1]).toEqual({ name: 'I_peak vs clamp/V_cmd', kind: 'feature_vs_input', x: { params_to_change: 'clamp/V_cmd', subexperiment_idx: 0 }, y: 'I_peak', series: null })
     await rows()[0].find('[aria-label="remove"]').trigger('click')
     expect(lastDocument()).not.toHaveProperty('prediction_plots')
+  })
+
+  it('says why it can’t add a plot, while there is nothing to plot', () => {
+    mountSection({ protocol_info: { sim_times: [[1]], params_to_change: {} }, prediction_items: [] })
+    const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Add prediction plot')
+    expect(button.attributes('disabled')).toBeDefined()
+    const note = wrapper.find('[data-testid="od-plot-why-not"]')
+    expect(note.text()).toContain('give a prediction item an operation')
+    expect(button.attributes('aria-describedby')).toBe(note.attributes('id'))
+    mountSection(DOCUMENT)
+    expect(wrapper.find('[data-testid="od-plot-why-not"]').exists()).toBe(false)
   })
 
   it('lists them read-only, and says there are none', () => {

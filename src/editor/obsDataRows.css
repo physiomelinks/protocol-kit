@@ -259,3 +259,14 @@
   font-size: 0.75rem;
   color: var(--p-text-muted-color, #64748b);
 }
+
+/* What the item's operation gives, atop its details. */
+.od-operation-help {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color, #64748b);
+}
+
+.od-operation-help code {
+  color: var(--p-text-color, currentColor);
+}

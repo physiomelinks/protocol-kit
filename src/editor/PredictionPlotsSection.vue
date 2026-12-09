@@ -42,7 +42,7 @@
                   <label class="od-field">
                     <span class="od-has-help" v-tooltip.top="PREDICTION_PLOT_HELP.subexperiment">sub-experiment</span>
                     <select :value="plot.x?.subexperiment_idx" aria-label="x sub-experiment" @change="(event) => editInput(index, 'x', { subexperiment_idx: Number(event.target.value) })">
-                      <option v-for="sub in withOwn(subIndices, plot.x?.subexperiment_idx)" :key="sub" :value="sub">{{ sub }}</option>
+                      <option v-for="sub in withOwn(subIndices, plot.x?.subexperiment_idx)" :key="sub" :value="sub">{{ typeof sub === 'number' ? sub + 1 : sub }}</option>
                     </select>
                   </label>
                   <InputReduceFields :reference="plot.x" axis="x" @update:reduce="(reduce) => editInput(index, 'x', { reduce })" />
@@ -99,7 +99,10 @@
       </li>
       <li v-if="!plots.length" class="od-empty">{{ readOnly ? 'No prediction_plots.' : 'No prediction_plots. Add one below.' }}</li>
     </ul>
-    <Button v-if="!readOnly" label="Add prediction plot" icon="pi pi-plus" size="small" text :disabled="!groupNames.length && !inputKeys.length" @click="add" />
+    <Button v-if="!readOnly" label="Add prediction plot" icon="pi pi-plus" size="small" text :disabled="!canAdd" :aria-describedby="canAdd ? undefined : whyNotId" @click="add" />
+    <p v-if="!readOnly && !canAdd" :id="whyNotId" class="od-note" data-testid="od-plot-why-not">
+      A plot needs something to plot: give a prediction item an operation, such as its peak, or have protocol_info set a parameter.
+    </p>
   </section>
 </template>
 
@@ -112,7 +115,7 @@
  * when it gives them) and the experiments drawn, all when every box is ticked. Choosing a kind writes its keys alone.
  * Each plot is checked as CA does, its errors and warnings under its row.
  */
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import Button from 'primevue/button'
 import Tooltip from 'primevue/tooltip'
@@ -155,6 +158,9 @@ const checked = computed(() => validatePredictionPlots(props.document))
 const groupNames = computed(() => listFeatureGroups(props.document).filter(({ isFeature }) => isFeature).map(({ name }) => name))
 const info = computed(() => (isMapping(props.document.protocol_info) ? props.document.protocol_info : {}))
 const inputKeys = computed(() => Object.keys(isMapping(info.value.params_to_change) ? info.value.params_to_change : {}))
+// Whether there is a feature or an input to plot, and the note saying why not.
+const canAdd = computed(() => groupNames.value.length > 0 || inputKeys.value.length > 0)
+const whyNotId = `${useId()}-why-not`
 // The sub-experiment indices of the longest experiment.
 const subIndices = computed(() => {
   const subs = Math.max(0, ...(Array.isArray(info.value.sim_times) ? info.value.sim_times : []).map((row) => (Array.isArray(row) ? row.length : 0)))

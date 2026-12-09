@@ -18,7 +18,13 @@
         <div class="od-main" @click="select(row)">
           <template v-for="column in rowColumns" :key="column.key">
             <VariableName v-if="readOnly && column.key === 'variable' && row.operands[0]" :name="row.operands[0]" class="od-cell" />
-            <span v-else-if="readOnly" class="od-cell" :title="cellText(row, column.key)">{{ cellText(row, column.key) }}</span>
+            <span
+              v-else-if="readOnly"
+              class="od-cell"
+              :title="column.key === 'operation' ? null : cellText(row, column.key)"
+              v-tooltip.top="column.key === 'operation' ? describeOperation(row.operation, TRACE) : null"
+              >{{ cellText(row, column.key) }}</span
+            >
             <VariableCell
               v-else-if="column.key === 'variable'"
               :model-value="row.operands[0] ?? ''"
@@ -35,14 +41,20 @@
               @change="(event) => edit(row, { [column.key]: event.target.value })"
             />
             <select v-else-if="column.key === 'experiment'" :value="row.experiment" aria-label="exp" @change="(event) => changeExperiment(row, Number(event.target.value))">
-              <option v-for="experiment in experimentOptions(row)" :key="experiment" :value="experiment">{{ experiment }}</option>
+              <option v-for="experiment in experimentOptions(row)" :key="experiment" :value="experiment">{{ labelExperiment(document, experiment) }}</option>
             </select>
             <select v-else-if="column.key === 'subexperiment'" :value="row.subexperiment ?? LAST" aria-label="sub" @change="(event) => edit(row, { subexperiment: event.target.value === LAST ? null : Number(event.target.value) })">
               <option :value="LAST">(last)</option>
-              <option v-for="sub in subOptions(row)" :key="sub" :value="sub">{{ sub }}</option>
+              <option v-for="sub in subOptions(row)" :key="sub" :value="sub">{{ labelSubexperiment(document, row.experiment, sub) }}</option>
             </select>
-            <select v-else-if="column.key === 'operation'" :value="row.operation" aria-label="operation" @change="(event) => changeOperation(row, event.target.value)">
-              <option v-for="option in operationOptions(row)" :key="option" :value="option">{{ option || '(none)' }}</option>
+            <select
+              v-else-if="column.key === 'operation'"
+              :value="row.operation"
+              aria-label="operation"
+              v-tooltip.top="describeOperation(row.operation, TRACE)"
+              @change="(event) => changeOperation(row, event.target.value)"
+            >
+              <option v-for="option in operationOptions(row)" :key="option" :value="option" :title="describeOperation(option, TRACE)">{{ option || '(none)' }}</option>
             </select>
           </template>
           <span class="od-rowbtns">
@@ -67,6 +79,7 @@
         </p>
 
         <div v-if="expanded.has(row.index)" :id="detailId(row)" class="od-detail">
+          <p v-if="row.operation" class="od-wide od-operation-help" data-testid="od-operation-help"><code>{{ row.operation }}</code> {{ describeOperation(row.operation) }}</p>
           <template v-for="column in detailColumns" :key="column.key">
             <template v-if="column.key === 'operationKwargs'">
               <KwargField
@@ -115,7 +128,8 @@ import KwargField from './KwargField.vue'
 import SectionHeading from './SectionHeading.vue'
 import VariableCell from './VariableCell.vue'
 import VariableName from './VariableName.vue'
-import { PREDICTION_ITEM_HELP } from './fieldHelp.js'
+import { PREDICTION_ITEM_HELP, describeOperation } from './fieldHelp.js'
+import { labelExperiment, labelSubexperiment } from './itemPlaces.js'
 import { PREDICTION_ITEM_COLUMNS, resolvePredictionItemColumns } from './predictionItemColumns.js'
 import './obsDataRows.css'
 import { DATA_ITEM_VOCABULARY } from '../core/dataItemVocabulary.js'
@@ -125,9 +139,11 @@ import { isMapping } from '../core/protocolShapes.js'
 
 // The value of the sub-experiment's option for the experiment's last, which a row holds as null.
 const LAST = 'last'
+// What no operation records.
+const TRACE = "The variable's whole trace."
 const vTooltip = Tooltip
 // The width of each column of the row.
-const WIDTHS = { variable: '1.4fr', unit: '0.9fr', traceName: '1.1fr', experiment: '0.5fr', subexperiment: '0.6fr', operation: '1.1fr' }
+const WIDTHS = { variable: '1.4fr', unit: '0.7fr', traceName: '0.9fr', experiment: '0.9fr', subexperiment: '0.9fr', operation: '1.1fr' }
 
 const props = defineProps({
   // The obs_data document.
@@ -177,7 +193,8 @@ const problemsOf = (row) => (checked.value.itemErrors[row.index] ?? []).map((mes
  */
 function cellText(row, key) {
   if (key === 'variable') return row.operands[0] ?? '—'
-  if (key === 'subexperiment') return row.subexperiment == null ? '(last)' : String(row.subexperiment)
+  if (key === 'experiment' && row.experiment != null) return labelExperiment(props.document, row.experiment)
+  if (key === 'subexperiment') return row.subexperiment == null ? '(last)' : labelSubexperiment(props.document, row.experiment ?? 0, row.subexperiment)
   if (key === 'operation') return row.operation || '(none)'
   return row[key] === '' || row[key] == null ? '—' : String(row[key])
 }
@@ -295,6 +312,8 @@ function changeOperation(row, operation) {
   const spec = props.vocabulary.operations.find(({ name }) => name === operation)
   const operationKwargs = spec && !spec.acceptsAny ? Object.fromEntries(Object.entries(row.operationKwargs).filter(([name]) => spec.kwargs.some((field) => field.name === name))) : row.operationKwargs
   edit(row, { operation, operationKwargs })
+  // Its settings are in the details: open them, so they are seen.
+  if (spec?.kwargs.length) expanded.value = new Set([...expanded.value, row.index])
 }
 
 /**

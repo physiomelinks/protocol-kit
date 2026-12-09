@@ -8,6 +8,13 @@
 - A variable's `component/variable` name, in a cell, a read-only operand or the search list, is cut from its component
   first, so the variable's own name stays in view (`VariableName`). The search list is at least 26rem wide, and a
   variable's search box shows its own name, not its full one, as placeholder.
+- The exp and sub of data and prediction items are labelled as the timeline names them: an experiment by its label,
+  a sub-experiment by its number from 1 and its window ("2 · 50–250 s"). The items keep their indices from 0.
+- Each operation is described (`OPERATION_HELP`, `describeOperation`): in its dropdown's tooltip, and atop an item's
+  details, which open when an operation with settings is chosen.
+- "Add prediction plot", disabled while there is nothing to plot, says why.
+- Prediction items no longer warn that an operation or a sub-experiment needs circulatory_autogen #536: libcuflynx
+  0.8.0, which CUFLynx requires, takes them. `findPredictionItemLimits` is gone.
 
 ## 0.6.1 (2026-12-04)
 

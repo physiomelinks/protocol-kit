@@ -50,7 +50,8 @@ const rows = () => wrapper.findAll('[data-testid="od-data-row"]')
 async function change(row, label, value) {
   const field = row.find(`[aria-label="${label}"]`)
   await field.setValue(value)
-  await field.trigger('change')
+  // setValue fires a select's change itself; a second would read a value a re-render has put back.
+  if (field.element.tagName !== 'SELECT') await field.trigger('change')
 }
 
 describe('resolveDataItemColumns', () => {
@@ -202,7 +203,7 @@ describe("DataItemsSection, PhLynx's preset", () => {
   it('lists the items read-only, without what a calibration needs of them', async () => {
     mountSection(DOCUMENT, { columns: 'phlynx' })
     expect(wrapper.find('input, select, textarea').exists()).toBe(false)
-    expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['V_peak', '20', '1.5', 'max', '1', '0'])
+    expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['V_peak', '20', '1.5', 'max', 'Experiment 2', '1 · 0–3 s'])
     expect(wrapper.findAll('button').map((button) => button.attributes('aria-label') ?? button.text())).toEqual(['About data_items', 'details', 'details'])
     // first_peak_time is not differentiable, which a host that runs the protocol doesn't say.
     expect(rows()[1].classes()).not.toContain('od-non-diff')

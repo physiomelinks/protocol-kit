@@ -47,8 +47,6 @@ export const LEGACY_ADVICE = {
 export const REPLACED_KEYS = { source: 'data_reference' }
 // How an obs_data file may spell "no operation".
 export const NO_OPERATION_SPELLINGS = ['', 'None', 'none', 'Null', 'null', 'nan']
-// What needs circulatory_autogen #536: released libcuflynx (0.7.3) and CUFLynx refuse these keys.
-const NEEDS_536 = ['operation', 'operation_kwargs', 'subexperiment_idx']
 
 /**
  * Names a value's class as Python prints `type(value)`.
@@ -434,23 +432,6 @@ export function checkOperationRange(kwargs, { duration, dt } = {}) {
 }
 
 /**
- * Lists the prediction items that need circulatory_autogen #536: those with an operation, its keyword arguments or
- * a sub-experiment.
- *
- * @param {Object} document
- * @returns {string[]} A warning naming them, or none.
- */
-export function findPredictionItemLimits(document) {
-  const items = Array.isArray(document?.prediction_items) ? document.prediction_items : []
-  const names = items.filter((item) => isMapping(item) && NEEDS_536.some((key) => Object.hasOwn(item, key))).map((item) => item.data_item_name ?? '(unnamed)')
-  if (!names.length) return []
-  return [
-    `${names.length === 1 ? 'A prediction item uses' : `${names.length} prediction items use`} an operation or a sub-experiment (${names.join(', ')}), ` +
-      'so it needs circulatory_autogen with #536; released libcuflynx 0.7.3 and current CUFLynx reject this file.',
-  ]
-}
-
-/**
  * Checks a document's prediction items for the editor: each as CA reads it, names unique across data and prediction
  * items, the items operation_kwargs name, and each range an `*_in_range` operation reduces. Unlike CA, it goes on
  * after an error, so each item's are known.
@@ -484,5 +465,5 @@ export function validatePredictionItems(document, { dt } = {}) {
     const error = checkOperationRange(entry.operation_kwargs, { duration, dt })
     if (error) itemErrors[index].push(`prediction_items[${index}] ('${entry.data_item_name}'): ${error}`)
   })
-  return { errors: [...itemErrors.flat(), ...errors], warnings: [...findSourceKeys(items, 'prediction_items'), ...findPredictionItemLimits(document)], itemErrors }
+  return { errors: [...itemErrors.flat(), ...errors], warnings: [...findSourceKeys(items, 'prediction_items')], itemErrors }
 }

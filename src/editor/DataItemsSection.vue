@@ -15,7 +15,13 @@
         <div class="od-main" @click="select(row)">
           <template v-for="column in rowColumns" :key="column.key">
             <template v-if="!isEditable">
-              <span class="od-cell" :class="{ 'od-muted': cellText(row, column.key) === '(none)' }" :title="cellText(row, column.key)">{{ cellText(row, column.key) }}</span>
+              <span
+                class="od-cell"
+                :class="{ 'od-muted': cellText(row, column.key) === '(none)' }"
+                :title="column.key === 'operation' ? null : cellText(row, column.key)"
+                v-tooltip.top="column.key === 'operation' ? describeOperation(row.operation) : null"
+                >{{ cellText(row, column.key) }}</span
+              >
             </template>
             <input v-else-if="column.key === 'name'" type="text" :value="row.name" aria-label="name" @change="(event) => edit(row, { name: event.target.value })" />
             <input
@@ -26,14 +32,20 @@
               :aria-label="column.key"
               @change="(event) => edit(row, { [column.key]: readNumber(event.target.value) })"
             />
-            <select v-else-if="column.key === 'operation'" :value="row.operation" aria-label="operation" @change="(event) => changeOperation(row, event.target.value)">
-              <option v-for="option in operationOptions(row)" :key="option" :value="option" :class="{ 'od-non-diff-option': isNonDifferentiableOperation(option) }">{{ option || '(none)' }}</option>
+            <select
+              v-else-if="column.key === 'operation'"
+              :value="row.operation"
+              aria-label="operation"
+              v-tooltip.top="describeOperation(row.operation)"
+              @change="(event) => changeOperation(row, event.target.value)"
+            >
+              <option v-for="option in operationOptions(row)" :key="option" :value="option" :title="describeOperation(option)" :class="{ 'od-non-diff-option': isNonDifferentiableOperation(option) }">{{ option || '(none)' }}</option>
             </select>
             <select v-else-if="column.key === 'experiment'" :value="row.experiment" aria-label="exp" @change="(event) => changeExperiment(row, Number(event.target.value))">
-              <option v-for="experiment in experimentOptions(row)" :key="experiment" :value="experiment">{{ experiment }}</option>
+              <option v-for="experiment in experimentOptions(row)" :key="experiment" :value="experiment">{{ labelExperiment(document, experiment) }}</option>
             </select>
             <select v-else-if="column.key === 'subexperiment'" :value="row.subexperiment" aria-label="sub" @change="(event) => edit(row, { subexperiment: Number(event.target.value) })">
-              <option v-for="sub in subOptions(row)" :key="sub" :value="sub">{{ sub }}</option>
+              <option v-for="sub in subOptions(row)" :key="sub" :value="sub">{{ labelSubexperiment(document, row.experiment, sub) }}</option>
             </select>
           </template>
           <span class="od-rowbtns">
@@ -62,6 +74,7 @@
         </p>
 
         <div v-if="expanded.has(row.index)" :id="detailId(row)" class="od-detail">
+          <p v-if="row.operation" class="od-wide od-operation-help" data-testid="od-operation-help"><code>{{ row.operation }}</code> {{ describeOperation(row.operation) }}</p>
           <template v-for="column in detailColumns" :key="column.key">
             <div v-if="column.key === 'operands'" class="od-field">
               <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.operands">operands</span>
@@ -162,7 +175,8 @@ import KwargField from './KwargField.vue'
 import SectionHeading from './SectionHeading.vue'
 import VariableCell from './VariableCell.vue'
 import VariableName from './VariableName.vue'
-import { DATA_ITEM_HELP } from './fieldHelp.js'
+import { DATA_ITEM_HELP, describeOperation } from './fieldHelp.js'
+import { labelExperiment, labelSubexperiment } from './itemPlaces.js'
 import { DATA_ITEM_COLUMNS, isReadOnlyPreset, resolveDataItemColumns } from './dataItemColumns.js'
 import './obsDataRows.css'
 import { addDataItem, createDataItem, isRowDataItem, listDataItems, removeDataItem, updateDataItem } from '../core/dataItems.js'
@@ -175,7 +189,7 @@ import { isMapping } from '../core/protocolShapes.js'
 const DEFAULT_PLOT = 'default'
 const vTooltip = Tooltip
 // The width of each column of the row.
-const WIDTHS = { name: '1.4fr', value: '0.8fr', std: '0.8fr', operation: '1.2fr', experiment: '0.5fr', subexperiment: '0.5fr' }
+const WIDTHS = { name: '1.4fr', value: '0.7fr', std: '0.7fr', operation: '1.2fr', experiment: '0.9fr', subexperiment: '0.9fr' }
 
 const props = defineProps({
   // The obs_data document, or a bare list of data items.
@@ -259,6 +273,8 @@ const isNonDifferentiable = (row) => isNonDifferentiableOperation(row.operation)
  */
 function cellText(row, key) {
   if (key === 'operation') return row.operation || '(none)'
+  if (key === 'experiment' && row.experiment != null) return labelExperiment(props.document, row.experiment)
+  if (key === 'subexperiment' && row.subexperiment != null) return labelSubexperiment(props.document, row.experiment ?? 0, row.subexperiment)
   return row[key] == null || row[key] === '' ? '—' : String(row[key])
 }
 
@@ -405,6 +421,8 @@ function changeOperation(row, operation) {
   const operationKwargs = spec && !spec.acceptsAny ? Object.fromEntries(Object.entries(row.operationKwargs).filter(([name]) => spec.kwargs.some((field) => field.name === name))) : row.operationKwargs
   const operands = spec && !spec.acceptsAny ? Array.from({ length: spec.operands.length }, (_, position) => row.operands[position] ?? '') : row.operands
   edit(row, { operation, operationKwargs, operands })
+  // Its settings and operands are in the details: open them, so they are seen.
+  if (spec && (spec.kwargs.length || spec.operands.length > 1)) expanded.value = new Set([...expanded.value, row.index])
 }
 
 /**
