@@ -198,7 +198,7 @@
           />
         </div>
       </li>
-      <li v-if="!rows.length" class="od-empty">{{ isEditable ? 'No editable data_items. Add one below.' : 'No data_items.' }}</li>
+      <li v-if="!rows.length" class="od-empty">{{ isEditable ? 'No editable data_items. Add a measurement for the model to match, such as the peak membrane potential or a recorded pressure trace.' : 'No data_items.' }}</li>
     </ul>
     <div v-if="isEditable" class="od-add-row">
       <Button label="Add data item" icon="pi pi-plus" size="small" text @click="add" />

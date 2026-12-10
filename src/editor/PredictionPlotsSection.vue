@@ -97,7 +97,7 @@
           {{ message }}
         </p>
       </li>
-      <li v-if="!plots.length" class="od-empty">{{ readOnly ? 'No prediction_plots.' : 'No prediction_plots. Add one below.' }}</li>
+      <li v-if="!plots.length" class="od-empty">{{ readOnly ? 'No prediction_plots.' : 'No prediction_plots. Plot one feature against another or against an input the protocol sets, such as peak tension against pacing rate.' }}</li>
     </ul>
     <Button v-if="!readOnly" label="Add prediction plot" icon="pi pi-plus" size="small" text :disabled="!canAdd" :aria-describedby="canAdd ? undefined : whyNotId" @click="add" />
     <p v-if="!readOnly && !canAdd" :id="whyNotId" class="od-note" data-testid="od-plot-why-not">
