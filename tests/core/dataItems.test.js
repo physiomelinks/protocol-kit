@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { addDataItem, buildDataItem, createDataItem, isRowDataItem, listDataItems, readDataItem, removeDataItem, updateDataItem } from '../../src/core/dataItems.js'
-import { defaultPlotType, readObsDataOptions, SEPARATE_VS_SUBEXP } from '../../src/core/dataItemVocabulary.js'
+import { defaultPlotType, readObsDataOptions, SEPARATE_VS_PARAMS_TO_CHANGE, SEPARATE_VS_SUBEXP, subexpInput } from '../../src/core/dataItemVocabulary.js'
 import { readDataItemsAsCircAutogen } from '../../src/core/dataItemValidation.js'
 import { removeSubExperiment } from '../../src/core/protocolEditing.js'
 
@@ -240,5 +240,27 @@ describe('defaultPlotType', () => {
     expect(defaultPlotType(constant('ms', ['other/x']), variables)).toBeNull()
     expect(defaultPlotType({ ...constant('ms'), dataType: 'series' }, variables)).toBeNull()
     expect(defaultPlotType(constant('ms'), variables, ['horizontal'])).toBeNull()
+  })
+})
+
+describe('separate_vs_params_to_change', () => {
+  const variables = [{ name: 'membrane/V', unit: 'mV' }]
+  const constant = (unit, experiment = 0) => ({ dataType: 'constant', operands: ['membrane/V'], unit, experiment })
+  const protocol = { params_to_change: { 'a/trace': [['tr', 'tr'], ['tr', 'tr']], 'a/same': [[1, 1], [2, 2]], 'a/g': [[5, 15], [3, 3]] } }
+
+  it('reads the first input that is a number in each sub-experiment and not the same in all, as CA does', () => {
+    expect(subexpInput(protocol.params_to_change, 0)).toEqual({ name: 'a/g', values: [5, 15] })
+    expect(subexpInput(protocol.params_to_change, 1)).toBeNull()
+    expect(subexpInput({ 'a/gap': [[1, null]] }, 0)).toBeNull()
+    expect(subexpInput(undefined, 0)).toBeNull()
+  })
+
+  it('is the default for a constant in other units when its experiment varies such an input', () => {
+    expect(defaultPlotType(constant('ms'), variables, undefined, protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
+    expect(defaultPlotType(constant('ms', 1), variables, undefined, protocol)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('mV'), variables, undefined, protocol)).toBeNull()
+    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_subexp'], protocol)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_params_to_change'], protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
   })
 })
