@@ -232,10 +232,15 @@ describe('defaultPlotType', () => {
   const two = (dataItems = [series], protocol = {}) => ({ protocol_info: { sim_times: [[1, 2], [3]], ...protocol }, data_items: dataItems })
   const constant = (unit, change = {}) => ({ dataType: 'constant', operands: ['membrane/V'], unit, operation: 'max', experiment: 0, ...change })
 
-  it('draws a constant on its trace alone when its experiment has one sub-experiment, as CA does', () => {
-    expect(defaultPlotType(constant('ms', { experiment: 1 }), two())).toBeNull()
-    expect(defaultPlotType(constant('ms'), { data_items: [series] })).toBeNull()
+  it('draws a constant in its trace\'s unit on the trace alone when its experiment has one sub-experiment', () => {
+    expect(defaultPlotType(constant('mV', { experiment: 1 }), two())).toBeNull()
+    expect(defaultPlotType(constant('mV'), { data_items: [series] })).toBeNull()
     expect(defaultPlotType(constant('ms'), undefined)).toBeNull()
+  })
+
+  it('draws a constant in another unit on a figure of its own, whatever its sub-experiments', () => {
+    expect(defaultPlotType(constant('ms', { experiment: 1 }), two())).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), { data_items: [series] })).toEqual([SEPARATE_VS_SUBEXP])
   })
 
   it('draws a constant on a figure of its own when sub-experiments vary, and on its trace too in the trace\'s unit', () => {

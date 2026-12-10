@@ -8,10 +8,10 @@
   CA's own error.
 - `defaultPlotType(row, document, plotTypes)` gives the plot types CA's parser gives an item with none set
   (`resolved_plot_types`, Q-0370), and the editor shows them in the box's "(default)" option rather than writing them.
-  A constant whose experiment has several sub-experiments goes on a figure of its own, and on its trace too when its
-  unit is its trace's: that of a series item on the same first operand, else when its operation keeps its operand's
-  units (`SAME_SCALE_OPERATIONS`) or it has none. It no longer reads model units (its second argument was the model's
-  variables), and a constant with one sub-experiment keeps CA's horizontal default whatever its unit.
+  A constant's unit is its trace's when it is that of a series item on the same first operand, else when its
+  operation keeps its operand's units (`SAME_SCALE_OPERATIONS`) or it has none. In another unit it goes on a figure
+  of its own only; in its trace's unit, with several sub-experiments, on that figure and on its trace. It no longer
+  reads model units: its second argument was the model's variables, and is now the obs_data document.
 
 ## 0.6.3 (2026-12-10)
 
