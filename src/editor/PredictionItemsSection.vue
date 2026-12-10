@@ -107,7 +107,7 @@
           </template>
         </div>
       </li>
-      <li v-if="!rows.length" class="od-empty">{{ readOnly ? 'No prediction_items.' : 'No prediction_items. Add one below.' }}</li>
+      <li v-if="!rows.length" class="od-empty">{{ readOnly ? 'No prediction_items.' : 'No prediction_items. Record a variable, such as the membrane potential, to see it after a run.' }}</li>
     </ul>
     <Button v-if="!readOnly" label="Add prediction" icon="pi pi-plus" size="small" text @click="add" />
   </section>

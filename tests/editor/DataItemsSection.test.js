@@ -220,7 +220,7 @@ describe("DataItemsSection, CUFLynx's preset", () => {
 
   it("says there are none, as CUFLynx's dialog does, and keeps a data-only list one", async () => {
     mountSection([])
-    expect(wrapper.find('.od-empty').text()).toBe('No editable data_items. Add one below.')
+    expect(wrapper.find('.od-empty').text()).toBe('No editable data_items. Add a measurement for the model to match, such as the peak membrane potential or a recorded pressure trace.')
     await wrapper.findAll('button').find((button) => button.text() === 'Add data item').trigger('click')
     expect(Array.isArray(lastDocument())).toBe(true)
   })

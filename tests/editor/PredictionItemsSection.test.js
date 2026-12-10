@@ -173,6 +173,6 @@ describe('PredictionItemsSection', () => {
     expect(rows()[0].findAll('.od-cell').map((cell) => cell.text())).toEqual(['membrane/V', 'mV', '—', 'V_step -20', '(last)', '(none)'])
     wrapper.unmount()
     mountSection({ protocol_info: { pre_times: [0], sim_times: [[1]], params_to_change: {} } })
-    expect(wrapper.find('.od-empty').text()).toBe('No prediction_items. Add one below.')
+    expect(wrapper.find('.od-empty').text()).toBe('No prediction_items. Record a variable, such as the membrane potential, to see it after a run.')
   })
 })
