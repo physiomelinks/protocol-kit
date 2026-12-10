@@ -455,7 +455,7 @@ const emitDocument = (document) => emit('update:document', document)
  * @returns {string}
  */
 function defaultPlotLabel(row) {
-  const types = defaultPlotType(row, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info)
+  const types = defaultPlotType(row, props.document, props.vocabulary.plotTypes)
   return types ? `(default: ${types.join(' + ')})` : '(default)'
 }
 
@@ -497,7 +497,7 @@ const plotChoice = (row) => (row.plotType == null ? DEFAULT_PLOT : Array.isArray
 function choosePlot(row, choice) {
   if (choice === DEFAULT_PLOT) return edit(row, { plotType: null })
   if (choice !== SEVERAL_PLOTS) return edit(row, { plotType: choice })
-  const current = row.plotType || defaultPlotType(row, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info) || []
+  const current = row.plotType || defaultPlotType(row, props.document, props.vocabulary.plotTypes) || []
   edit(row, { plotType: [current].flat() })
 }
 

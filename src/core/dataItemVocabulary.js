@@ -18,8 +18,14 @@ export const SEPARATE_VS_SUBEXP = 'separate_vs_subexp'
 // The same figure against the value a params_to_change entry sets in each sub-experiment (`subexpInput`).
 export const SEPARATE_VS_PARAMS_TO_CHANGE = 'separate_vs_params_to_change'
 
-// Operand names read as the time rather than as a variable whose trace is drawn (by the last part of a qname).
-const TIME_NAMES = new Set(['time', 't'])
+// CA's SAME_SCALE_OPERATIONS: operations whose result is in the units of their operand, so a constant they make sits
+// on its trace's axis (`defaultPlotType`).
+export const SAME_SCALE_OPERATIONS = new Set([
+  'max', 'min', 'mean', 'max_in_range', 'min_in_range', 'mean_in_range', 'max_first_half', 'steady_state_avg',
+  'steady_state_min', 'max_minus_min', 'max_minus_min_in_range', 'max_minus_mean_in_range', 'mean_in_range_minus_initial',
+  'abs_diff_start_to_last_quarter', 'addition', 'subtraction', 'V_plateau', 'mean_AP_threshold', 'calc_min_peak',
+  'min_between_first_two_spikes', 'AHP_minus_steady_state_min',
+])
 
 /**
  * The params_to_change entry a separate_vs_params_to_change constant of experiment `experiment` is drawn against, by
@@ -41,37 +47,38 @@ export function subexpInput(paramsToChange, experiment = 0) {
 }
 
 /**
- * The plot_types a constant with none set is drawn with, by its unit and its protocol (Q-0370). Its figure of its own
- * is separate_vs_params_to_change when the protocol has an entry for it to be drawn against (`subexpInput`), else
- * separate_vs_subexp, each only when `plotTypes` offers it. In a unit other than that of its first operand that is not
- * the time (a period's operands are the time and a variable), it cannot be read against that variable's trace: [that
- * figure]. In the operand's unit, with the protocol varying over its experiment (such an entry, or several
- * sub-experiments): [that figure, 'horizontal']. Otherwise, with either unit unknown, or with no such figure offered,
- * null: CA's default, horizontal on the trace. circulatory_autogen's parser applies the same rule to an item it reads,
- * so an editor shows it rather than writing it.
+ * The plot_types a data item with none set is drawn with, by circulatory_autogen's rule (`resolved_plot_types`,
+ * Q-0370), which its parser applies to an item it reads, so an editor shows it rather than writing it. A constant whose
+ * experiment has several sub-experiments goes on a figure of its own: separate_vs_params_to_change when the protocol
+ * varies an input across them (`subexpInput`), else separate_vs_subexp, each only when `plotTypes` offers it. It is
+ * drawn on its trace too when its unit is its trace's: the unit of a series item on the same first operand, or, with
+ * none, when its operation keeps its operand's units (`SAME_SCALE_OPERATIONS`) or it has none. CA reads no model
+ * units, so neither does this. Otherwise null: the data type's own default (horizontal for a constant).
  *
- * @param {{dataType: string, operands: string[], unit: string, experiment?: number}} row - As readDataItem gives.
- * @param {{name: string, unit?: string}[]} variables - The model's variables, as the editor's `variables` prop.
+ * @param {{dataType: string, operands: string[], unit: string, operation: string, experiment?: number}} row - As
+ *   readDataItem gives.
+ * @param {Object} [document] - The obs_data document: its data_items and protocol_info.
  * @param {string[]} [plotTypes] - The plot types offered.
- * @param {Object} [protocolInfo] - The document's protocol_info.
  * @returns {string[]|null}
  */
-export function defaultPlotType(row, variables, plotTypes = PLOT_TYPES, protocolInfo = null) {
+export function defaultPlotType(row, document, plotTypes = PLOT_TYPES) {
   if (row?.dataType !== 'constant') return null
-  const own = String(row.unit ?? '').trim()
-  const traced = (row.operands ?? []).find((name) => !TIME_NAMES.has(String(name).split('/').pop()))
-  const operand = String((variables ?? []).find((variable) => variable.name === traced)?.unit ?? '').trim()
-  if (!own || !operand) return null
-  const offered = plotTypes ?? []
+  const protocolInfo = isMapping(document?.protocol_info) ? document.protocol_info : {}
   const experiment = row.experiment ?? 0
-  const input = subexpInput(protocolInfo?.params_to_change, experiment)
-  const separate = input && offered.includes(SEPARATE_VS_PARAMS_TO_CHANGE)
+  const subexperiments = protocolInfo.sim_times?.[experiment]
+  if (!Array.isArray(subexperiments) || subexperiments.length <= 1) return null
+  const offered = plotTypes ?? []
+  const separate = subexpInput(protocolInfo.params_to_change, experiment) && offered.includes(SEPARATE_VS_PARAMS_TO_CHANGE)
     ? SEPARATE_VS_PARAMS_TO_CHANGE
     : offered.includes(SEPARATE_VS_SUBEXP) ? SEPARATE_VS_SUBEXP : null
   if (!separate) return null
-  if (own !== operand) return [separate]
-  const subexperiments = protocolInfo?.sim_times?.[experiment]
-  return input || (Array.isArray(subexperiments) && subexperiments.length > 1) ? [separate, 'horizontal'] : null
+  const firstOperand = (operands) => (Array.isArray(operands) && operands.length ? String(operands[0]) : '')
+  const operand = firstOperand(row.operands)
+  const trace = (Array.isArray(document?.data_items) ? document.data_items : [])
+    .find((item) => isMapping(item) && item.data_type === 'series' && firstOperand(item.operands) === operand)
+  const operation = row.operation ?? ''
+  const sameUnit = trace ? String(trace.unit ?? '') === String(row.unit ?? '') : !operation || operation === 'None' || SAME_SCALE_OPERATIONS.has(operation)
+  return sameUnit ? [separate, 'horizontal'] : [separate]
 }
 // What CA scores an item by when it names no cost_type, and what it did before #392.
 export const DEFAULT_COST_TYPE = 'gaussian_MLE'

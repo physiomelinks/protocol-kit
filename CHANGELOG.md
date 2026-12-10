@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- A data item's `plot_type` may be a list of types (circulatory_autogen #804): CA draws the item once per type, so a
+  constant can sit on its trace and on a figure of its own. Rows read and write a list (`readPlotType`), and the
+  editor's plot_type box offers "several types" with a tick box per type. A list holding two separate_vs_* types gets
+  CA's own error.
+- `defaultPlotType(row, document, plotTypes)` gives the plot types CA's parser gives an item with none set
+  (`resolved_plot_types`, Q-0370), and the editor shows them in the box's "(default)" option rather than writing them.
+  A constant whose experiment has several sub-experiments goes on a figure of its own, and on its trace too when its
+  unit is its trace's: that of a series item on the same first operand, else when its operation keeps its operand's
+  units (`SAME_SCALE_OPERATIONS`) or it has none. It no longer reads model units (its second argument was the model's
+  variables), and a constant with one sub-experiment keeps CA's horizontal default whatever its unit.
+
 ## 0.6.3 (2026-12-10)
 
 - `separate_vs_params_to_change` is a plot type (circulatory_autogen #793): the separate figure against the value a

@@ -194,9 +194,9 @@ describe("DataItemsSection, CUFLynx's preset", () => {
     expect(lastDocument().data_items).toEqual([SERIES, PERIOD])
   })
 
-  it('names the default CA gives a constant whose unit is not its variable\'s, and writes none', async () => {
+  it('names the default CA gives a constant whose unit is not its trace\'s, and writes none', async () => {
     const plotTypes = readObsDataOptions({ plot_types: ['horizontal', 'separate_vs_subexp'] }).plotTypes
-    mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, unit: 'ms' }] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
+    mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, unit: 'ms', experiment_idx: 0 }, { ...SERIES, value_path: undefined, value: [1, 2] }] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
     await rows()[0].find('[aria-label="details"]').trigger('click')
     expect(rows()[0].find('[aria-label="plot_type"] option').text()).toBe('(default: separate_vs_subexp)')
     await change(rows()[0], 'unit', 'mV')
