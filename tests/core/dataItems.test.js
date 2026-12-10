@@ -228,6 +228,12 @@ describe('defaultPlotType', () => {
     expect(defaultPlotType(constant(' mV '), variables)).toBeNull()
   })
 
+  it('reads the unit of the variable a period is measured on, not of the time', () => {
+    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('mV', ['time', 'membrane/V']), variables)).toBeNull()
+  })
+
   it('keeps CA\'s default when a unit is unknown, for a series, and when the vocabulary lacks it', () => {
     expect(defaultPlotType(constant('', ['membrane/V']), variables)).toBeNull()
     expect(defaultPlotType(constant('mM', ['cell/Ca']), variables)).toBeNull()

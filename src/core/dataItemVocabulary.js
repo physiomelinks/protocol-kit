@@ -14,10 +14,14 @@ export const PLOT_TYPES = ['horizontal', 'vertical', 'horizontal_from_min', 'ser
 // The plot_type that draws a constant on a figure of its own, one point per sub-experiment (circulatory_autogen #784).
 export const SEPARATE_VS_SUBEXP = 'separate_vs_subexp'
 
+// Operand names read as the time rather than as a variable whose trace is drawn (by the last part of a qname).
+const TIME_NAMES = new Set(['time', 't'])
+
 /**
- * The plot_type a constant with none set is drawn with: separate_vs_subexp when its unit differs from its first
- * operand's, as it cannot be read against that variable's trace, and when `plotTypes` offers it; else null (CA's
- * default). CUFLynx fills a document's items by the same rule.
+ * The plot_type a constant with none set is drawn with: separate_vs_subexp when its unit differs from that of its
+ * first operand that is not the time (a period's operands are the time and a variable), as it cannot be read against
+ * that variable's trace, and when `plotTypes` offers it; else null (CA's default). CUFLynx fills a document's items by
+ * the same rule.
  *
  * @param {{dataType: string, operands: string[], unit: string}} row - As readDataItem gives.
  * @param {{name: string, unit?: string}[]} variables - The model's variables, as the editor's `variables` prop.
@@ -27,7 +31,8 @@ export const SEPARATE_VS_SUBEXP = 'separate_vs_subexp'
 export function defaultPlotType(row, variables, plotTypes = PLOT_TYPES) {
   if (row?.dataType !== 'constant' || !(plotTypes ?? []).includes(SEPARATE_VS_SUBEXP)) return null
   const own = String(row.unit ?? '').trim()
-  const operand = String((variables ?? []).find((variable) => variable.name === row.operands?.[0])?.unit ?? '').trim()
+  const traced = (row.operands ?? []).find((name) => !TIME_NAMES.has(String(name).split('/').pop()))
+  const operand = String((variables ?? []).find((variable) => variable.name === traced)?.unit ?? '').trim()
   return own && operand && own !== operand ? SEPARATE_VS_SUBEXP : null
 }
 // What CA scores an item by when it names no cost_type, and what it did before #392.
