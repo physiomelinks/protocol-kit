@@ -41,29 +41,37 @@ export function subexpInput(paramsToChange, experiment = 0) {
 }
 
 /**
- * The plot_type a constant with none set is drawn with, when its unit differs from that of its first operand that is
- * not the time (a period's operands are the time and a variable), as it cannot be read against that variable's trace:
- * separate_vs_params_to_change when the protocol has an entry for it to be drawn against (`subexpInput`), else
- * separate_vs_subexp; each only when `plotTypes` offers it. Otherwise null (CA's default). CUFLynx fills a document's
- * items by the same rule.
+ * The plot_types a constant with none set is drawn with, by its unit and its protocol (Q-0370). Its figure of its own
+ * is separate_vs_params_to_change when the protocol has an entry for it to be drawn against (`subexpInput`), else
+ * separate_vs_subexp, each only when `plotTypes` offers it. In a unit other than that of its first operand that is not
+ * the time (a period's operands are the time and a variable), it cannot be read against that variable's trace: [that
+ * figure]. In the operand's unit, with the protocol varying over its experiment (such an entry, or several
+ * sub-experiments): [that figure, 'horizontal']. Otherwise, with either unit unknown, or with no such figure offered,
+ * null: CA's default, horizontal on the trace. circulatory_autogen's parser applies the same rule to an item it reads,
+ * so an editor shows it rather than writing it.
  *
  * @param {{dataType: string, operands: string[], unit: string, experiment?: number}} row - As readDataItem gives.
  * @param {{name: string, unit?: string}[]} variables - The model's variables, as the editor's `variables` prop.
  * @param {string[]} [plotTypes] - The plot types offered.
  * @param {Object} [protocolInfo] - The document's protocol_info.
- * @returns {string|null}
+ * @returns {string[]|null}
  */
 export function defaultPlotType(row, variables, plotTypes = PLOT_TYPES, protocolInfo = null) {
   if (row?.dataType !== 'constant') return null
   const own = String(row.unit ?? '').trim()
   const traced = (row.operands ?? []).find((name) => !TIME_NAMES.has(String(name).split('/').pop()))
   const operand = String((variables ?? []).find((variable) => variable.name === traced)?.unit ?? '').trim()
-  if (!own || !operand || own === operand) return null
+  if (!own || !operand) return null
   const offered = plotTypes ?? []
-  if (offered.includes(SEPARATE_VS_PARAMS_TO_CHANGE) && subexpInput(protocolInfo?.params_to_change, row.experiment ?? 0)) {
-    return SEPARATE_VS_PARAMS_TO_CHANGE
-  }
-  return offered.includes(SEPARATE_VS_SUBEXP) ? SEPARATE_VS_SUBEXP : null
+  const experiment = row.experiment ?? 0
+  const input = subexpInput(protocolInfo?.params_to_change, experiment)
+  const separate = input && offered.includes(SEPARATE_VS_PARAMS_TO_CHANGE)
+    ? SEPARATE_VS_PARAMS_TO_CHANGE
+    : offered.includes(SEPARATE_VS_SUBEXP) ? SEPARATE_VS_SUBEXP : null
+  if (!separate) return null
+  if (own !== operand) return [separate]
+  const subexperiments = protocolInfo?.sim_times?.[experiment]
+  return input || (Array.isArray(subexperiments) && subexperiments.length > 1) ? [separate, 'horizontal'] : null
 }
 // What CA scores an item by when it names no cost_type, and what it did before #392.
 export const DEFAULT_COST_TYPE = 'gaussian_MLE'

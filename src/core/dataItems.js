@@ -35,6 +35,21 @@ const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.strin
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
+ * A plot_type as a row holds it: null for none set (CA's default), '' for no marker, a type, or a list of types (CA
+ * draws the item once per type, so a constant can sit on its trace and on a figure of its own). A list keeps no
+ * no-marker spelling.
+ *
+ * @param {*} plotType - The item's plot_type.
+ * @returns {string|string[]|null}
+ */
+export function readPlotType(plotType) {
+  const one = (type) => (type === 'timeseries' ? 'series' : String(type))
+  if (Array.isArray(plotType)) return plotType.filter((type) => type != null && type !== '' && !NO_PLOT_SPELLINGS.includes(type)).map(one)
+  if (plotType == null) return null
+  return NO_PLOT_SPELLINGS.includes(plotType) ? '' : one(plotType)
+}
+
+/**
  * Reads a data item as a row for an editor's form. Legacy keys (`variable`, `name_for_plotting`) are read as their
  * replacements; a field the item doesn't set is CA's default, or empty where CA's default depends on the others.
  *
@@ -42,16 +57,16 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
  * @returns {{name: string, dataType: string, operands: string[], unit: string, operation: string, operationKwargs:
  *   Object, value: number|number[]|null, std: number|number[]|null, obsDt: number|null, probDistParams: Object|null,
  *   weight: number|null, experiment: number, subexperiment: number, costType: string, costKwargs: Object, plotType:
- *   string|null, plotColor: string, traceName: string, itemName: string, dataReference: string, comment: string,
- *   isValueEditable: boolean, original: Object}} `operation` and `costType` are '' for none (CA's default cost);
- *   `plotType` is null for none set (CA's default for the data type) and '' for no marker; `traceName` and `itemName`
- *   are '' for CA's defaults; `dataReference` is the item's `source` when it has none. `isValueEditable` is false for a
- *   frequency, or a series read from files.
+ *   string|string[]|null, plotColor: string, traceName: string, itemName: string, dataReference: string, comment:
+ *   string, isValueEditable: boolean, original: Object}} `operation` and `costType` are '' for none (CA's default
+ *   cost); `plotType` is as `readPlotType` gives; `traceName` and `itemName` are '' for CA's defaults;
+ *   `dataReference` is the item's `source` when it has none. `isValueEditable` is false for a frequency, or a series
+ *   read from files.
  */
 export function readDataItem(item) {
   const entry = isMapping(item) ? item : {}
   const dataType = entry.data_type === 'timeseries' ? 'series' : typeof entry.data_type === 'string' ? entry.data_type : 'constant'
-  const plotType = entry.plot_type == null ? null : NO_PLOT_SPELLINGS.includes(entry.plot_type) ? '' : entry.plot_type === 'timeseries' ? 'series' : String(entry.plot_type)
+  const plotType = readPlotType(entry.plot_type)
   const isFromFiles = dataType === 'series' && entry.value == null && !!(entry.value_path || entry.vm_path || entry.im_path)
   const text = (value) => (typeof value === 'string' ? value : '')
   return {

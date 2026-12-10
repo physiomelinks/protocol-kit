@@ -97,6 +97,14 @@ describe('readDataItem and buildDataItem', () => {
     expect('plot_type' in buildDataItem({ ...row, plotType: null })).toBe(false)
   })
 
+  it('reads and writes a list of plot types, dropping the no-marker spellings in it', () => {
+    const row = readDataItem({ ...PEAK, plot_type: ['separate_vs_subexp', 'None', null, 'timeseries', 'horizontal'] })
+    expect(row.plotType).toEqual(['separate_vs_subexp', 'series', 'horizontal'])
+    expect(buildDataItem({ ...row, plotType: ['horizontal', 'separate_vs_subexp'] }).plot_type).toEqual(['horizontal', 'separate_vs_subexp'])
+    expect(readDataItem({ ...PEAK, plot_type: [] }).plotType).toEqual([])
+    expect(buildDataItem({ ...row, plotType: [] }).plot_type).toEqual([])
+  })
+
   it('round-trips the labels, colour, data_reference and comment, and drops them when cleared', () => {
     const item = { ...PEAK, trace_name_for_plotting: 'V', item_name_for_plotting: 'V peak', plot_color: 'tab:red', data_reference: 'Smith 2020', comment: 'noisy' }
     const row = readDataItem(item)
@@ -224,13 +232,22 @@ describe('defaultPlotType', () => {
   const constant = (unit, operands = ['membrane/V']) => ({ dataType: 'constant', operands, unit })
 
   it('draws a constant in units other than its variable\'s on a figure of its own', () => {
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('ms'), variables)).toEqual([SEPARATE_VS_SUBEXP])
+    // In its variable's unit with one sub-experiment: on the trace only, CA's default.
     expect(defaultPlotType(constant(' mV '), variables)).toBeNull()
   })
 
+  it('draws a constant in its variable\'s unit on the trace and on a figure of its own when sub-experiments vary', () => {
+    const two = { sim_times: [[1, 2]] }
+    expect(defaultPlotType(constant('mV'), variables, undefined, two)).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+    expect(defaultPlotType(constant('ms'), variables, undefined, two)).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('mV'), variables, undefined, { sim_times: [[1]] })).toBeNull()
+    expect(defaultPlotType({ ...constant('mV'), experiment: 1 }, variables, undefined, { sim_times: [[1, 2], [3]] })).toBeNull()
+  })
+
   it('reads the unit of the variable a period is measured on, not of the time', () => {
-    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toEqual([SEPARATE_VS_SUBEXP])
     expect(defaultPlotType(constant('mV', ['time', 'membrane/V']), variables)).toBeNull()
   })
 
@@ -255,12 +272,13 @@ describe('separate_vs_params_to_change', () => {
     expect(subexpInput(undefined, 0)).toBeNull()
   })
 
-  it('is the default for a constant in other units when its experiment varies such an input', () => {
-    expect(defaultPlotType(constant('ms'), variables, undefined, protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
-    expect(defaultPlotType(constant('ms', 1), variables, undefined, protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('mV'), variables, undefined, protocol)).toBeNull()
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_subexp'], protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_params_to_change'], protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
+  it('is the default when its experiment varies such an input, with the trace too in its variable\'s unit', () => {
+    expect(defaultPlotType(constant('ms'), variables, undefined, protocol)).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE])
+    expect(defaultPlotType(constant('ms', 1), variables, undefined, protocol)).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), variables)).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('mV'), variables, undefined, protocol)).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE, 'horizontal'])
+    expect(defaultPlotType(constant('mV', 1), variables, undefined, protocol)).toBeNull()
+    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_subexp'], protocol)).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_params_to_change'], protocol)).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE])
   })
 })
