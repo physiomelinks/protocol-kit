@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 (2026-12-10) 
 
 - `separate_vs_params_to_change` is a plot type (circulatory_autogen #793): the separate figure against the value a
   `params_to_change` entry sets in each sub-experiment (`subexpInput`, CA's rule). `defaultPlotType` takes the
