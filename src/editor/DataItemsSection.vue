@@ -439,8 +439,9 @@ const readNumber = (text) => (text.trim() === '' || !Number.isFinite(Number(text
 const emitDocument = (document) => emit('update:document', document)
 
 /**
- * The change with the plot_type a constant of none set takes when its unit or operands change: separate_vs_subexp
- * once its unit differs from its variable's (defaultPlotType).
+ * The change with the plot_type a constant of none set takes when its unit or operands change: once its unit differs
+ * from its variable's, separate_vs_params_to_change when the protocol varies an input over its sub-experiments, else
+ * separate_vs_subexp (defaultPlotType).
  *
  * @param {Object} row
  * @param {Object} change
@@ -448,7 +449,7 @@ const emitDocument = (document) => emit('update:document', document)
  */
 function withDefaultPlotType(row, change) {
   if (!('unit' in change || 'operands' in change) || 'plotType' in change || row.plotType != null) return change
-  const plotType = defaultPlotType({ ...row, ...change }, props.variables, props.vocabulary.plotTypes)
+  const plotType = defaultPlotType({ ...row, ...change }, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info)
   return plotType ? { ...change, plotType } : change
 }
 
@@ -531,7 +532,7 @@ function addFigure({ placed, std }) {
   const { operand, operation, unit, name } = newFigure.value
   const index = items.value.length
   const item = { ...createDataItem(), name: name.trim() || suggestFigureName(), operands: [operand], operation, unit }
-  const withItem = addDataItem(props.document, { ...item, plotType: defaultPlotType(item, props.variables, props.vocabulary.plotTypes) })
+  const withItem = addDataItem(props.document, { ...item, plotType: defaultPlotType(item, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info) })
   const first = listDataItems(withItem)[index]
   const points = placed.map(({ row, place }, position) => ({
     ...(position === 0 ? { index, name: null } : {}),
