@@ -271,7 +271,7 @@ import './obsDataRows.css'
 import { countItemsInNoFigure, listDataFigures, removeDataFigure, setFigurePoints, updateDataFigure } from '../core/dataFigures.js'
 import { addDataItem, createDataItem, listDataItems, updateDataItem } from '../core/dataItems.js'
 import { findPlotLabelProblem, validateDataItems } from '../core/dataItemValidation.js'
-import { DATA_ITEM_COST_TYPES, DATA_ITEM_VOCABULARY } from '../core/dataItemVocabulary.js'
+import { DATA_ITEM_COST_TYPES, DATA_ITEM_VOCABULARY, defaultPlotType } from '../core/dataItemVocabulary.js'
 import { findFreeItemName } from '../core/predictionItems.js'
 import { isMapping } from '../core/protocolShapes.js'
 
@@ -439,12 +439,29 @@ const readNumber = (text) => (text.trim() === '' || !Number.isFinite(Number(text
 const emitDocument = (document) => emit('update:document', document)
 
 /**
+ * The change with the plot_type a constant of none set takes when its unit or operands change: separate_vs_subexp
+ * once its unit differs from its variable's (defaultPlotType).
+ *
+ * @param {Object} row
+ * @param {Object} change
+ * @returns {Object}
+ */
+function withDefaultPlotType(row, change) {
+  if (!('unit' in change || 'operands' in change) || 'plotType' in change || row.plotType != null) return change
+  const plotType = defaultPlotType({ ...row, ...change }, props.variables, props.vocabulary.plotTypes)
+  return plotType ? { ...change, plotType } : change
+}
+
+/**
  * Changes an item.
  *
  * @param {Object} row
  * @param {Object} change - Any of a row's fields.
  */
-const edit = (row, change) => emitDocument(isOnePoint(row) ? updateDataItem(props.document, row.index, change) : updateDataFigure(props.document, row.figure, change))
+const edit = (row, change) => {
+  const full = withDefaultPlotType(row, change)
+  emitDocument(isOnePoint(row) ? updateDataItem(props.document, row.index, full) : updateDataFigure(props.document, row.figure, full))
+}
 
 /**
  * Renames a row: its item, or a figure of several points, which names it on each (item_name_for_plotting).
@@ -513,7 +530,8 @@ const suggestFigureName = () =>
 function addFigure({ placed, std }) {
   const { operand, operation, unit, name } = newFigure.value
   const index = items.value.length
-  const withItem = addDataItem(props.document, { ...createDataItem(), name: name.trim() || suggestFigureName(), operands: [operand], operation, unit })
+  const item = { ...createDataItem(), name: name.trim() || suggestFigureName(), operands: [operand], operation, unit }
+  const withItem = addDataItem(props.document, { ...item, plotType: defaultPlotType(item, props.variables, props.vocabulary.plotTypes) })
   const first = listDataItems(withItem)[index]
   const points = placed.map(({ row, place }, position) => ({
     ...(position === 0 ? { index, name: null } : {}),

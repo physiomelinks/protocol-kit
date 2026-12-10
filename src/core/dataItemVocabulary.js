@@ -10,7 +10,26 @@ import { isMapping } from './protocolShapes.js'
 // that scores against a distribution).
 export const DATA_TYPES = ['constant', 'series', 'frequency']
 // CA's VALID_PLOT_TYPES; 'None', or no plot_type for a series or a frequency, draws no marker.
-export const PLOT_TYPES = ['horizontal', 'vertical', 'horizontal_from_min', 'series', 'frequency']
+export const PLOT_TYPES = ['horizontal', 'vertical', 'horizontal_from_min', 'series', 'frequency', 'separate_vs_subexp']
+// The plot_type that draws a constant on a figure of its own, one point per sub-experiment (circulatory_autogen #784).
+export const SEPARATE_VS_SUBEXP = 'separate_vs_subexp'
+
+/**
+ * The plot_type a constant with none set is drawn with: separate_vs_subexp when its unit differs from its first
+ * operand's, as it cannot be read against that variable's trace, and when `plotTypes` offers it; else null (CA's
+ * default). CUFLynx fills a document's items by the same rule.
+ *
+ * @param {{dataType: string, operands: string[], unit: string}} row - As readDataItem gives.
+ * @param {{name: string, unit?: string}[]} variables - The model's variables, as the editor's `variables` prop.
+ * @param {string[]} [plotTypes] - The plot types offered.
+ * @returns {string|null}
+ */
+export function defaultPlotType(row, variables, plotTypes = PLOT_TYPES) {
+  if (row?.dataType !== 'constant' || !(plotTypes ?? []).includes(SEPARATE_VS_SUBEXP)) return null
+  const own = String(row.unit ?? '').trim()
+  const operand = String((variables ?? []).find((variable) => variable.name === row.operands?.[0])?.unit ?? '').trim()
+  return own && operand && own !== operand ? SEPARATE_VS_SUBEXP : null
+}
 // What CA scores an item by when it names no cost_type, and what it did before #392.
 export const DEFAULT_COST_TYPE = 'gaussian_MLE'
 export const PREVIOUS_DEFAULT_COST_TYPE = 'MSE'

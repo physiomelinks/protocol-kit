@@ -1,7 +1,8 @@
 {
  "source": {
   "repository": "circulatory_autogen",
-  "commit": "96ec5c63"
+  "commit": "96ec5c63",
+  "plotTypes": "separate_vs_subexp added by hand from circulatory_autogen #784 (a0ed39f1)"
  },
  "protocol_info": {
   "pre_times": [
@@ -6947,7 +6948,8 @@
    "vertical",
    "horizontal_from_min",
    "series",
-   "frequency"
+   "frequency",
+   "separate_vs_subexp"
   ],
   "defaultCostType": "gaussian_MLE",
   "operations": [
