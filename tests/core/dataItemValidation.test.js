@@ -21,6 +21,18 @@ describe('validateDataItems', () => {
     expect(validateDataItems({ protocol_info: PROTOCOL_INFO })).toEqual({ errors: [], warnings: [], itemErrors: [], itemWarnings: [], sharedErrors: [] })
   })
 
+  it('takes a plot_type list, with at most one separate_vs_* type, as circulatory_autogen #804 does', () => {
+    expect(check([{ ...PEAK, plot_type: ['separate_vs_subexp', 'horizontal'] }]).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_type: 'horizontal' }]).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_type: ['separate_vs_subexp', 'separate_vs_params_to_change', 'None'] }]).itemErrors[0]).toEqual([
+      "data_item 'V_peak' has plot_type ['separate_vs_subexp', 'separate_vs_params_to_change']: a list holds at most one of " +
+        'separate_vs_subexp, separate_vs_params_to_change.',
+    ])
+    expect(check([{ ...PEAK, plot_type: [] }]).itemErrors[0]).toEqual([
+      "Invalid data_item value types:\nrow 0, column 'plot_type': expected (<class 'str'>,), got <class 'list'>",
+    ])
+  })
+
   it("gives each item CA's own error, and goes on to the next", () => {
     const { itemErrors, errors } = check([{ ...PEAK, unit: 1 }, { ...PEAK, data_item_name: 'b', data_type: 'scalar' }])
     expect(itemErrors[0]).toEqual(["Invalid data_item value types:\nrow 0, column 'unit': expected (<class 'str'>,), got <class 'int'>"])

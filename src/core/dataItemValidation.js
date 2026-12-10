@@ -3,7 +3,15 @@
  * same order and with the same messages, its pandas frame's quirks included; then, for an editor, what CA checks only
  * when it runs: operation_kwargs and cost_kwargs against its funcs, and references to other items.
  */
-import { DATA_ITEM_VOCABULARY, DATA_TYPES, DEFAULT_COST_TYPE, RESERVED_COST_KWARGS, RESERVED_OPERATION_KWARGS } from './dataItemVocabulary.js'
+import {
+  DATA_ITEM_VOCABULARY,
+  DATA_TYPES,
+  DEFAULT_COST_TYPE,
+  RESERVED_COST_KWARGS,
+  RESERVED_OPERATION_KWARGS,
+  SEPARATE_VS_PARAMS_TO_CHANGE,
+  SEPARATE_VS_SUBEXP,
+} from './dataItemVocabulary.js'
 import {
   LEGACY_ADVICE,
   LEGACY_KEYS,
@@ -19,6 +27,9 @@ import {
 import { formatPythonFloat, formatPythonList, formatPythonRepr, formatPythonStr, getPythonTypeName } from './pythonFormat.js'
 import { isMapping } from './protocolShapes.js'
 
+// CA's SEPARATE_PLOT_TYPES, and the plot_types that draw no marker (NO_MARKER_PLOT_TYPES).
+const SEPARATE_PLOT_TYPES = [SEPARATE_VS_SUBEXP, SEPARATE_VS_PARAMS_TO_CHANGE]
+const NO_MARKER_PLOT_TYPES = ['None', 'none', 'NONE', 'null', 'Null', 'NULL', 'nan', '']
 // A key an item doesn't have: pandas' NaN, where an item's null is None.
 const ABSENT = Symbol('absent')
 const STRING = "(<class 'str'>,)"
@@ -29,6 +40,9 @@ const NUMBER = "(<class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class
 const NUMBER_OR_ARRAY = "(<class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class 'numpy.floating'>, <class 'list'>, <class 'numpy.ndarray'>)"
 const LIST_OR_NUMBER = "(<class 'list'>, <class 'tuple'>, <class 'numpy.ndarray'>, <class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class 'numpy.floating'>)"
 const isString = (value) => typeof value === 'string'
+// A plot_type is one type or a list of them (circulatory_autogen #804). Its type error keeps the text of the CA the
+// vectors come from (tests/resources/data-item-vectors.json); later CAs report types from the obs_data schema.
+const isPlotType = (value) => isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString))
 const isNumber = (value) => typeof value === 'boolean' || typeof value === 'number'
 const isNumberOrArray = (value) => isNumber(value) || Array.isArray(value)
 const REQUIRED = 'required'
@@ -49,7 +63,7 @@ const SCHEMA = {
   std: { types: NUMBER_OR_ARRAY, isAllowed: isNumberOrArray, fallback: () => NaN },
   experiment_idx: { types: INTEGER, isAllowed: (value) => typeof value === 'boolean' || Number.isInteger(value), isInteger: true, fallback: () => 0 },
   subexperiment_idx: { types: INTEGER, isAllowed: (value) => typeof value === 'boolean' || Number.isInteger(value), isInteger: true, fallback: () => 0 },
-  plot_type: { types: STRING, isAllowed: isString, fallback: () => null },
+  plot_type: { types: STRING, isAllowed: isPlotType, fallback: () => null },
   plot_color: { types: STRING, isAllowed: isString, fallback: () => null },
   comment: { types: STRING, isAllowed: isString, fallback: () => null },
   cost_type: { types: STRING, isAllowed: isString, fallback: () => DEFAULT_COST_TYPE },
@@ -389,6 +403,16 @@ function readFrame(items, places) {
       obs_dt: read('obs_dt'),
     })
     if (shapeError) return fail(shapeError)
+  }
+  for (const row of rows) {
+    if (isMissing(row.plot_type)) continue
+    const types = [row.plot_type].flat().map(String).filter((type) => !NO_MARKER_PLOT_TYPES.includes(type))
+    if (types.filter((type) => SEPARATE_PLOT_TYPES.includes(type)).length > 1) {
+      return fail(
+        `data_item '${formatCell(row.data_item_name)}' has plot_type ${formatPythonList(types)}: a list holds at most one of ` +
+          `${SEPARATE_PLOT_TYPES.join(', ')}.`
+      )
+    }
   }
   return { error: null, rows: rows.map((row) => Object.fromEntries(READ_KEYS.map((key) => [key, readCell(row[key])]))) }
 }

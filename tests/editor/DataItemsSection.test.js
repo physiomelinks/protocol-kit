@@ -194,12 +194,32 @@ describe("DataItemsSection, CUFLynx's preset", () => {
     expect(lastDocument().data_items).toEqual([SERIES, PERIOD])
   })
 
-  it('draws a constant whose unit is edited away from its variable\'s on a figure of its own', async () => {
+  it('names the default CA gives a constant whose unit is not its trace\'s, and writes none', async () => {
     const plotTypes = readObsDataOptions({ plot_types: ['horizontal', 'separate_vs_subexp'] }).plotTypes
-    mountSection({ ...DOCUMENT, data_items: [PEAK] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
+    mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, unit: 'ms', experiment_idx: 0 }, { ...SERIES, value_path: undefined, value: [1, 2] }] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
     await rows()[0].find('[aria-label="details"]').trigger('click')
-    await change(rows()[0], 'unit', 'ms')
-    expect(lastDocument().data_items[0]).toMatchObject({ unit: 'ms', plot_type: 'separate_vs_subexp' })
+    expect(rows()[0].find('[aria-label="plot_type"] option').text()).toBe('(default: separate_vs_subexp)')
+    await change(rows()[0], 'unit', 'mV')
+    expect(lastDocument().data_items[0]).not.toHaveProperty('plot_type')
+  })
+
+  it('edits a list of plot_types with a tick box per type', async () => {
+    const both = { ...PEAK, plot_type: ['separate_vs_subexp', 'horizontal'] }
+    mountSection({ ...DOCUMENT, data_items: [both, { ...PEAK, data_item_name: 'one', operation: 'min', plot_type: 'vertical' }] })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    expect(rows()[0].find('[aria-label="plot_type"]').element.value).toBe('several')
+    const ticked = rows()[0].findAll('[data-testid="plot-types"] input').filter((box) => box.element.checked)
+    expect(ticked.map((box) => box.attributes('aria-label'))).toEqual(['plot_type horizontal', 'plot_type separate_vs_subexp'])
+    await rows()[0].find('[aria-label="plot_type horizontal"]').setValue(false)
+    expect(lastDocument().data_items[0].plot_type).toEqual(['separate_vs_subexp'])
+    await rows()[0].find('[aria-label="plot_type vertical"]').setValue(true)
+    // Kept in the vocabulary's order.
+    expect(lastDocument().data_items[0].plot_type).toEqual(['horizontal', 'vertical', 'separate_vs_subexp'])
+    // Several types start from the one chosen before.
+    await rows()[1].find('[aria-label="details"]').trigger('click')
+    expect(rows()[1].find('[data-testid="plot-types"]').exists()).toBe(false)
+    await change(rows()[1], 'plot_type', 'several')
+    expect(lastDocument().data_items[1].plot_type).toEqual(['vertical'])
   })
 
   it('leaves a set plot_type, a matching unit, and a vocabulary without separate_vs_subexp alone', async () => {

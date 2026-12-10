@@ -162,14 +162,21 @@
                 @update:document="(edited) => addReference(row, edited)"
               />
             </template>
-            <label v-else-if="column.key === 'plot'">
+            <div v-else-if="column.key === 'plot'" class="od-field">
               <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.plot">plot_type</span>
-              <span v-if="!isEditable" class="od-text">{{ row.plotType == null ? '(default)' : row.plotType || '(none)' }}</span>
-              <select v-else :value="row.plotType ?? DEFAULT_PLOT" aria-label="plot_type" @change="(event) => edit(row, { plotType: event.target.value === DEFAULT_PLOT ? null : event.target.value })">
-                <option :value="DEFAULT_PLOT">(default)</option>
+              <span v-if="!isEditable" class="od-text">{{ plotLabel(row) }}</span>
+              <select v-else :value="plotChoice(row)" aria-label="plot_type" @change="(event) => choosePlot(row, event.target.value)">
+                <option :value="DEFAULT_PLOT">{{ defaultPlotLabel(row) }}</option>
                 <option v-for="plotType in ['', ...vocabulary.plotTypes]" :key="plotType" :value="plotType">{{ plotType || '(none)' }}</option>
+                <option :value="SEVERAL_PLOTS">several types</option>
               </select>
-            </label>
+              <span v-if="isEditable && Array.isArray(row.plotType)" class="od-plot-types" data-testid="plot-types">
+                <label v-for="plotType in vocabulary.plotTypes" :key="plotType" class="od-check">
+                  <input type="checkbox" :checked="row.plotType.includes(plotType)" :aria-label="`plot_type ${plotType}`" @change="(event) => togglePlot(row, plotType, event.target.checked)" />
+                  {{ plotType }}
+                </label>
+              </span>
+            </div>
             <label v-else-if="column.key === 'weight'">
               <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.weight">weight</span>
               <span v-if="!isEditable" class="od-text">{{ row.weight }}</span>
@@ -277,6 +284,8 @@ import { isMapping } from '../core/protocolShapes.js'
 
 // The value of plot_type's option for the data type's default, which a row holds as null.
 const DEFAULT_PLOT = 'default'
+// The value of plot_type's option for a list of types, which a row holds as an array.
+const SEVERAL_PLOTS = 'several'
 const vTooltip = Tooltip
 // The width of each column of the row.
 const WIDTHS = { name: '1.4fr', value: '0.7fr', std: '0.7fr', operation: '1.2fr', experiment: '0.9fr', subexperiment: '0.9fr' }
@@ -439,18 +448,26 @@ const readNumber = (text) => (text.trim() === '' || !Number.isFinite(Number(text
 const emitDocument = (document) => emit('update:document', document)
 
 /**
- * The change with the plot_type a constant of none set takes when its unit or operands change: once its unit differs
- * from its variable's, separate_vs_params_to_change when the protocol varies an input over its sub-experiments, else
- * separate_vs_subexp (defaultPlotType).
+ * What the plot_type box's "(default)" says for a row of none set: the plot_types circulatory_autogen's parser gives
+ * it (`defaultPlotType`), or just "(default)" when that is the data type's own.
  *
  * @param {Object} row
- * @param {Object} change
- * @returns {Object}
+ * @returns {string}
  */
-function withDefaultPlotType(row, change) {
-  if (!('unit' in change || 'operands' in change) || 'plotType' in change || row.plotType != null) return change
-  const plotType = defaultPlotType({ ...row, ...change }, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info)
-  return plotType ? { ...change, plotType } : change
+function defaultPlotLabel(row) {
+  const types = defaultPlotType(row, props.document, props.vocabulary.plotTypes)
+  return types ? `(default: ${types.join(' + ')})` : '(default)'
+}
+
+/**
+ * A row's plot_type as read-only text.
+ *
+ * @param {Object} row
+ * @returns {string}
+ */
+function plotLabel(row) {
+  if (row.plotType == null) return defaultPlotLabel(row)
+  return [row.plotType].flat().join(' + ') || '(none)'
 }
 
 /**
@@ -460,8 +477,42 @@ function withDefaultPlotType(row, change) {
  * @param {Object} change - Any of a row's fields.
  */
 const edit = (row, change) => {
-  const full = withDefaultPlotType(row, change)
-  emitDocument(isOnePoint(row) ? updateDataItem(props.document, row.index, full) : updateDataFigure(props.document, row.figure, full))
+  emitDocument(isOnePoint(row) ? updateDataItem(props.document, row.index, change) : updateDataFigure(props.document, row.figure, change))
+}
+
+/**
+ * The plot_type box's choice: (default), (none), one type, or SEVERAL_PLOTS for a list, whose types are ticked below it.
+ *
+ * @param {Object} row
+ * @returns {string}
+ */
+const plotChoice = (row) => (row.plotType == null ? DEFAULT_PLOT : Array.isArray(row.plotType) ? SEVERAL_PLOTS : row.plotType)
+
+/**
+ * Sets a row's plot_type from its box: several types start as a list of the one chosen before (or of the default's).
+ *
+ * @param {Object} row
+ * @param {string} choice
+ */
+function choosePlot(row, choice) {
+  if (choice === DEFAULT_PLOT) return edit(row, { plotType: null })
+  if (choice !== SEVERAL_PLOTS) return edit(row, { plotType: choice })
+  const current = row.plotType || defaultPlotType(row, props.document, props.vocabulary.plotTypes) || []
+  edit(row, { plotType: [current].flat() })
+}
+
+/**
+ * Ticks or unticks one type of a row's list of plot_types, keeping the vocabulary's order.
+ *
+ * @param {Object} row
+ * @param {string} type
+ * @param {boolean} on
+ */
+function togglePlot(row, type, on) {
+  const chosen = new Set(row.plotType)
+  if (on) chosen.add(type)
+  else chosen.delete(type)
+  edit(row, { plotType: props.vocabulary.plotTypes.filter((each) => chosen.has(each)).concat([...chosen].filter((each) => !props.vocabulary.plotTypes.includes(each))) })
 }
 
 /**
@@ -532,7 +583,7 @@ function addFigure({ placed, std }) {
   const { operand, operation, unit, name } = newFigure.value
   const index = items.value.length
   const item = { ...createDataItem(), name: name.trim() || suggestFigureName(), operands: [operand], operation, unit }
-  const withItem = addDataItem(props.document, { ...item, plotType: defaultPlotType(item, props.variables, props.vocabulary.plotTypes, props.document?.protocol_info) })
+  const withItem = addDataItem(props.document, item)
   const first = listDataItems(withItem)[index]
   const points = placed.map(({ row, place }, position) => ({
     ...(position === 0 ? { index, name: null } : {}),

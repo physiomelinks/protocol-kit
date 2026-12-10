@@ -97,6 +97,14 @@ describe('readDataItem and buildDataItem', () => {
     expect('plot_type' in buildDataItem({ ...row, plotType: null })).toBe(false)
   })
 
+  it('reads and writes a list of plot types, dropping the no-marker spellings in it', () => {
+    const row = readDataItem({ ...PEAK, plot_type: ['separate_vs_subexp', 'None', null, 'timeseries', 'horizontal'] })
+    expect(row.plotType).toEqual(['separate_vs_subexp', 'series', 'horizontal'])
+    expect(buildDataItem({ ...row, plotType: ['horizontal', 'separate_vs_subexp'] }).plot_type).toEqual(['horizontal', 'separate_vs_subexp'])
+    expect(readDataItem({ ...PEAK, plot_type: [] }).plotType).toEqual([])
+    expect(buildDataItem({ ...row, plotType: [] }).plot_type).toEqual([])
+  })
+
   it('round-trips the labels, colour, data_reference and comment, and drops them when cleared', () => {
     const item = { ...PEAK, trace_name_for_plotting: 'V', item_name_for_plotting: 'V peak', plot_color: 'tab:red', data_reference: 'Smith 2020', comment: 'noisy' }
     const row = readDataItem(item)
@@ -220,33 +228,46 @@ describe('addDataItem, updateDataItem and removeDataItem', () => {
 })
 
 describe('defaultPlotType', () => {
-  const variables = [{ name: 'membrane/V', unit: 'mV' }, { name: 'cell/Ca' }]
-  const constant = (unit, operands = ['membrane/V']) => ({ dataType: 'constant', operands, unit })
+  const series = { data_item_name: 'V', data_type: 'series', unit: 'mV', operands: ['membrane/V'] }
+  const two = (dataItems = [series], protocol = {}) => ({ protocol_info: { sim_times: [[1, 2], [3]], ...protocol }, data_items: dataItems })
+  const constant = (unit, change = {}) => ({ dataType: 'constant', operands: ['membrane/V'], unit, operation: 'max', experiment: 0, ...change })
 
-  it('draws a constant in units other than its variable\'s on a figure of its own', () => {
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant(' mV '), variables)).toBeNull()
+  it('draws a constant in its trace\'s unit on the trace alone when its experiment has one sub-experiment', () => {
+    expect(defaultPlotType(constant('mV', { experiment: 1 }), two())).toBeNull()
+    expect(defaultPlotType(constant('mV'), { data_items: [series] })).toBeNull()
+    expect(defaultPlotType(constant('ms'), undefined)).toBeNull()
   })
 
-  it('reads the unit of the variable a period is measured on, not of the time', () => {
-    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('mV', ['time', 'membrane/V']), variables)).toBeNull()
+  it('draws a constant in another unit on a figure of its own, whatever its sub-experiments', () => {
+    expect(defaultPlotType(constant('ms', { experiment: 1 }), two())).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), { data_items: [series] })).toEqual([SEPARATE_VS_SUBEXP])
   })
 
-  it('keeps CA\'s default when a unit is unknown, for a series, and when the vocabulary lacks it', () => {
-    expect(defaultPlotType(constant('', ['membrane/V']), variables)).toBeNull()
-    expect(defaultPlotType(constant('mM', ['cell/Ca']), variables)).toBeNull()
-    expect(defaultPlotType(constant('ms', ['other/x']), variables)).toBeNull()
-    expect(defaultPlotType({ ...constant('ms'), dataType: 'series' }, variables)).toBeNull()
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal'])).toBeNull()
+  it('draws a constant on a figure of its own when sub-experiments vary, and on its trace too in the trace\'s unit', () => {
+    expect(defaultPlotType(constant('mV'), two())).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+    expect(defaultPlotType(constant('ms'), two())).toEqual([SEPARATE_VS_SUBEXP])
+  })
+
+  it('reads the trace\'s unit from a series item on the same first operand, else from the operation', () => {
+    // No series on the operand: an operation that keeps its operand's units, or none, is on the trace's scale.
+    expect(defaultPlotType(constant('ms'), two([]))).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+    expect(defaultPlotType(constant('ms', { operation: '' }), two([]))).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+    expect(defaultPlotType(constant('s', { operation: 'first_peak_time' }), two([]))).toEqual([SEPARATE_VS_SUBEXP])
+    // A period's first operand is the time, which no series records.
+    expect(defaultPlotType(constant('s', { operands: ['time', 'membrane/V'], operation: 'first_peak_time' }), two())).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('mV', { operands: ['cell/Ca'] }), two())).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+  })
+
+  it('keeps the data type\'s own default for a series, and when the vocabulary lacks a figure of its own', () => {
+    expect(defaultPlotType({ ...constant('ms'), dataType: 'series' }, two())).toBeNull()
+    expect(defaultPlotType(constant('ms'), two(), ['horizontal'])).toBeNull()
   })
 })
 
 describe('separate_vs_params_to_change', () => {
-  const variables = [{ name: 'membrane/V', unit: 'mV' }]
-  const constant = (unit, experiment = 0) => ({ dataType: 'constant', operands: ['membrane/V'], unit, experiment })
-  const protocol = { params_to_change: { 'a/trace': [['tr', 'tr'], ['tr', 'tr']], 'a/same': [[1, 1], [2, 2]], 'a/g': [[5, 15], [3, 3]] } }
+  const constant = (unit, experiment = 0) => ({ dataType: 'constant', operands: ['membrane/V'], unit, operation: 'max', experiment })
+  const protocol = { sim_times: [[1, 2], [3, 4]], params_to_change: { 'a/trace': [['tr', 'tr'], ['tr', 'tr']], 'a/same': [[1, 1], [2, 2]], 'a/g': [[5, 15], [3, 3]] } }
+  const document = (protocolInfo = protocol) => ({ protocol_info: protocolInfo, data_items: [{ data_type: 'series', unit: 'mV', operands: ['membrane/V'] }] })
 
   it('reads the first input that is a number in each sub-experiment and not the same in all, as CA does', () => {
     expect(subexpInput(protocol.params_to_change, 0)).toEqual({ name: 'a/g', values: [5, 15] })
@@ -255,12 +276,13 @@ describe('separate_vs_params_to_change', () => {
     expect(subexpInput(undefined, 0)).toBeNull()
   })
 
-  it('is the default for a constant in other units when its experiment varies such an input', () => {
-    expect(defaultPlotType(constant('ms'), variables, undefined, protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
-    expect(defaultPlotType(constant('ms', 1), variables, undefined, protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('mV'), variables, undefined, protocol)).toBeNull()
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_subexp'], protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_params_to_change'], protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
+  it('is the default when its experiment varies such an input, with the trace too in its variable\'s unit', () => {
+    expect(defaultPlotType(constant('ms'), document())).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE])
+    expect(defaultPlotType(constant('ms', 1), document())).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), document({ sim_times: protocol.sim_times }))).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('mV'), document())).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE, 'horizontal'])
+    expect(defaultPlotType(constant('mV', 1), document())).toEqual([SEPARATE_VS_SUBEXP, 'horizontal'])
+    expect(defaultPlotType(constant('ms'), document(), ['horizontal', 'separate_vs_subexp'])).toEqual([SEPARATE_VS_SUBEXP])
+    expect(defaultPlotType(constant('ms'), document(), ['horizontal', 'separate_vs_params_to_change'])).toEqual([SEPARATE_VS_PARAMS_TO_CHANGE])
   })
 })
