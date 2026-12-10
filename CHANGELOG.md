@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An empty data_items, prediction_items or prediction_plots section gives a short example of what goes there, such as
+  "Record a variable, such as the membrane potential, to see it after a run."
 - Each section's heading says what it holds in plain words after its raw key, with more in an info button's tooltip
   (`SECTION_HELP`). Each column and field name has a tooltip saying what it means (`DATA_ITEM_HELP`,
   `PREDICTION_ITEM_HELP`, `PREDICTION_PLOT_HELP`).

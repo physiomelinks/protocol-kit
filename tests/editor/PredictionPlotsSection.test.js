@@ -125,7 +125,7 @@ describe('PredictionPlotsSection', () => {
     wrapper.unmount()
     const { prediction_plots: _, ...withoutPlots } = DOCUMENT
     mountSection(withoutPlots)
-    expect(wrapper.find('.od-empty').text()).toBe('No prediction_plots. Add one below.')
+    expect(wrapper.find('.od-empty').text()).toBe('No prediction_plots. Plot one feature against another or against an input the protocol sets, such as peak tension against pacing rate.')
   })
 
   it('chooses the kind from a dropdown of the four CA draws', () => {
