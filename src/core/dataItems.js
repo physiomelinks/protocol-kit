@@ -105,7 +105,7 @@ export const createDataItem = ({ experiment = 0, subexperiment = 0 } = {}) => ({
   subexperiment,
   costType: '',
   costKwargs: {},
-  plotType: 'horizontal',
+  plotType: null,
   plotColor: '',
   traceName: '',
   itemName: '',

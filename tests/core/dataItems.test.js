@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { addDataItem, buildDataItem, createDataItem, isRowDataItem, listDataItems, readDataItem, removeDataItem, updateDataItem } from '../../src/core/dataItems.js'
-import { readObsDataOptions } from '../../src/core/dataItemVocabulary.js'
+import { defaultPlotType, readObsDataOptions, SEPARATE_VS_SUBEXP } from '../../src/core/dataItemVocabulary.js'
 import { readDataItemsAsCircAutogen } from '../../src/core/dataItemValidation.js'
 import { removeSubExperiment } from '../../src/core/protocolEditing.js'
 
@@ -127,7 +127,7 @@ describe('readDataItem and buildDataItem', () => {
   })
 
   it('begins a new item as a constant, the maximum of its variable', () => {
-    expect(createDataItem({ experiment: 1 })).toMatchObject({ dataType: 'constant', operation: 'max', value: 0, std: 1, weight: 1, experiment: 1, unit: 'dimensionless', plotType: 'horizontal' })
+    expect(createDataItem({ experiment: 1 })).toMatchObject({ dataType: 'constant', operation: 'max', value: 0, std: 1, weight: 1, experiment: 1, unit: 'dimensionless', plotType: null })
   })
 })
 
@@ -173,7 +173,6 @@ describe('addDataItem, updateDataItem and removeDataItem', () => {
       weight: 1,
       experiment_idx: 0,
       subexperiment_idx: 0,
-      plot_type: 'horizontal',
     })
     expect(edited.protocol_info).toBe(DOCUMENT.protocol_info)
     expect(edited.prediction_items).toBe(DOCUMENT.prediction_items)
@@ -217,5 +216,29 @@ describe('addDataItem, updateDataItem and removeDataItem', () => {
     const document = updateDataItem(addDataItem(DOCUMENT, { ...createDataItem(), name: 'late', operands: ['membrane/V'], subexperiment: 1 }), 0, { subexperiment: 0 })
     const removed = removeSubExperiment(document, 0, 0)
     expect(listDataItems(removed).map(({ name, experiment, subexperiment }) => [name, experiment, subexperiment])).toEqual([['late', 0, 0]])
+  })
+})
+
+describe('defaultPlotType', () => {
+  const variables = [{ name: 'membrane/V', unit: 'mV' }, { name: 'cell/Ca' }]
+  const constant = (unit, operands = ['membrane/V']) => ({ dataType: 'constant', operands, unit })
+
+  it('draws a constant in units other than its variable\'s on a figure of its own', () => {
+    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant(' mV '), variables)).toBeNull()
+  })
+
+  it('reads the unit of the variable a period is measured on, not of the time', () => {
+    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
+    expect(defaultPlotType(constant('mV', ['time', 'membrane/V']), variables)).toBeNull()
+  })
+
+  it('keeps CA\'s default when a unit is unknown, for a series, and when the vocabulary lacks it', () => {
+    expect(defaultPlotType(constant('', ['membrane/V']), variables)).toBeNull()
+    expect(defaultPlotType(constant('mM', ['cell/Ca']), variables)).toBeNull()
+    expect(defaultPlotType(constant('ms', ['other/x']), variables)).toBeNull()
+    expect(defaultPlotType({ ...constant('ms'), dataType: 'series' }, variables)).toBeNull()
+    expect(defaultPlotType(constant('ms'), variables, ['horizontal'])).toBeNull()
   })
 })

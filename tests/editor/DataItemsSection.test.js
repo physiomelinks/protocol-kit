@@ -186,10 +186,36 @@ describe("DataItemsSection, CUFLynx's preset", () => {
   it('adds an item as CUFLynx begins one, and removes one', async () => {
     mountSection(DOCUMENT)
     await wrapper.findAll('button').find((button) => button.text() === 'Add data item').trigger('click')
-    expect(lastDocument().data_items[3]).toMatchObject({ data_type: 'constant', operation: 'max', value: 0, std: 1, plot_type: 'horizontal' })
+    expect(lastDocument().data_items[3]).toMatchObject({ data_type: 'constant', operation: 'max', value: 0, std: 1 })
+    // No plot_type: CA's default for a constant, so a later unit edit can choose one (defaultPlotType).
+    expect(lastDocument().data_items[3]).not.toHaveProperty('plot_type')
     expect(wrapper.emitted('select').at(-1)).toEqual([3])
     await rows()[0].find('[aria-label="remove"]').trigger('click')
     expect(lastDocument().data_items).toEqual([SERIES, PERIOD])
+  })
+
+  it('draws a constant whose unit is edited away from its variable\'s on a figure of its own', async () => {
+    const plotTypes = readObsDataOptions({ plot_types: ['horizontal', 'separate_vs_subexp'] }).plotTypes
+    mountSection({ ...DOCUMENT, data_items: [PEAK] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await change(rows()[0], 'unit', 'ms')
+    expect(lastDocument().data_items[0]).toMatchObject({ unit: 'ms', plot_type: 'separate_vs_subexp' })
+  })
+
+  it('leaves a set plot_type, a matching unit, and a vocabulary without separate_vs_subexp alone', async () => {
+    const plotTypes = readObsDataOptions({ plot_types: ['horizontal', 'separate_vs_subexp'] }).plotTypes
+    mountSection({ ...DOCUMENT, data_items: [PEAK, { ...PEAK, data_item_name: 'set', operation: 'min', plot_type: 'vertical' }] }, { vocabulary: { ...readObsDataOptions({}), plotTypes } })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await change(rows()[0], 'unit', 'mV ')
+    expect(lastDocument().data_items[0]).not.toHaveProperty('plot_type')
+    await rows()[1].find('[aria-label="details"]').trigger('click')
+    await change(rows()[1], 'unit', 'ms')
+    expect(lastDocument().data_items[1].plot_type).toBe('vertical')
+    wrapper.unmount()
+    mountSection({ ...DOCUMENT, data_items: [PEAK] }, { vocabulary: readObsDataOptions({ plot_types: ['horizontal'] }) })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    await change(rows()[0], 'unit', 'ms')
+    expect(lastDocument().data_items[0]).not.toHaveProperty('plot_type')
   })
 
   it("says there are none, as CUFLynx's dialog does, and keeps a data-only list one", async () => {

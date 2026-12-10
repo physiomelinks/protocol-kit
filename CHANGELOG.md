@@ -4,6 +4,10 @@
 
 - An empty data_items, prediction_items or prediction_plots section gives a short example of what goes there, such as
   "Record a variable, such as the membrane potential, to see it after a run."
+- `separate_vs_subexp` is a plot type (circulatory_autogen #784): a constant drawn on a figure of its own, one point
+  per sub-experiment. A constant with no plot_type takes it when its unit or variable is edited so its unit differs
+  from its variable's, if the host's vocabulary offers it (`defaultPlotType`, the rule CUFLynx fills a document by).
+  A new data item has no plot_type (CA's default, horizontal), so the rule can apply to it.
 - Each section's heading says what it holds in plain words after its raw key, with more in an info button's tooltip
   (`SECTION_HELP`). Each column and field name has a tooltip saying what it means (`DATA_ITEM_HELP`,
   `PREDICTION_ITEM_HELP`, `PREDICTION_PLOT_HELP`).
