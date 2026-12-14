@@ -29,10 +29,18 @@ const renameSource = (expected) =>
 const REFUSED_SINCE_618 = ['a source of files']
 
 describe('the port of circulatory_autogen #536', () => {
-  const cases = VECTORS.cases.filter(({ name }) => !REFUSED_SINCE_618.includes(name))
+  const cases = VECTORS.cases.filter(({ name }) => !REFUSED_SINCE_618.includes(name) && name !== 'a series from files')
   it.each(cases.map((vector) => [vector.name, vector]))('reads the data items "%s" as CA does', (_, vector) => {
     const { name, data_items: dataItems, ...expected } = vector
     expect(outcome({ protocol_info: VECTORS.protocol_info, prediction_items: VECTORS.prediction_items, data_items: dataItems })).toEqual(renameSource(expected))
+  })
+
+  it('reads a series whose values are in files as CA does, but for what CA reads from the files', () => {
+    const { data_items: dataItems, result } = VECTORS.cases.find(({ name }) => name === 'a series from files')
+    const fromFiles = ({ value, std, obs_dt: obsDt, ...row }) => row
+    const read = outcome({ protocol_info: VECTORS.protocol_info, prediction_items: VECTORS.prediction_items, data_items: dataItems })
+    expect(read.error).toBeUndefined()
+    expect(read.result.map(fromFiles)).toEqual(renameSource({ result }).result.map(fromFiles))
   })
 
   it('refuses a source of files, as CA has since #618: it is read as a data_reference, which is text', () => {

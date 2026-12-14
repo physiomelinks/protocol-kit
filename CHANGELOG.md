@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A series whose values are in files (`t_path` and `value_path`) has its ground truth: circulatory_autogen loads its
+  `value` from them before checking, so the port no longer reports it as missing `value`.
+
 ## 0.6.3 (2026-12-10)
 
 - `separate_vs_params_to_change` is a plot type (circulatory_autogen #793): the separate figure against the value a
