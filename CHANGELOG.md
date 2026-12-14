@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.4 (2026-12-15)
+
 - A series whose values are in files (`t_path` and `value_path`) has its ground truth: circulatory_autogen loads its
   `value` from them before checking, so the port no longer reports it as missing `value`.
 
