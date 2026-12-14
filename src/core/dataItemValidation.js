@@ -370,7 +370,9 @@ function readFrame(items, places) {
   if (badTypes.length) return fail(`Unknown data_item data_type(s) ${formatPythonList(badTypes)}. Valid data_types: ${formatPythonList(DATA_TYPES)}.`)
   const noGroundTruth = rows.flatMap((row) => {
     if (!isMissing(row.prob_dist_params)) return []
-    const absent = ['value', 'std'].filter((key) => isMissing(row[key]))
+    // A series whose values are in files has them loaded by CA before this check; the port can't read them.
+    const isInFiles = row.data_type === 'series' && !isMissing(row.t_path) && !isMissing(row.value_path)
+    const absent = ['value', 'std'].filter((key) => isMissing(row[key]) && !(key === 'value' && isInFiles))
     return absent.length ? [`'${formatCell(row.data_item_name)}' (cost_type '${formatCell(row.cost_type)}') is missing ${absent.join(' and ')}`] : []
   })
   if (noGroundTruth.length) {

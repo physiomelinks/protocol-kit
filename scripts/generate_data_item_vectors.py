@@ -116,6 +116,8 @@ CASES = [
     ("a series with a std of a string", [series(std="1")]),
     ("a series without obs_dt", [without(series(), "obs_dt")]),
     ("a series with a value and a file", [series(value_path="v.npy", t_path="t.npy")]),
+    # Paths from the repository root, which main() reads them from.
+    ("a series from files", [without(series(value_path="tests/resources/series_value.npy", t_path="tests/resources/series_t.npy"), "value", "obs_dt")]),
     ("a legacy key and its replacement", [item(variable="V_peak")]),
     ("a repeated name", [item("a"), item("b"), item("a")]),
     ("a name of a prediction item", [item("V_trace")]),
@@ -253,6 +255,7 @@ def read_vocabulary():
 
 
 def main():
+    os.chdir(ROOT)
     commit = subprocess.run(["git", "-C", CA, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     operation_funcs = get_operation_funcs_dict_for_mode("numpy")
     cost_funcs = cost_funcs_user.get_cost_funcs_dict_for_mode("numpy")
