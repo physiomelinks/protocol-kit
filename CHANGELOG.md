@@ -12,6 +12,8 @@
   operation keeps its operand's units (`SAME_SCALE_OPERATIONS`) or it has none. In another unit it goes on a figure
   of its own only; in its trace's unit, with several sub-experiments, on that figure and on its trace. It no longer
   reads model units: its second argument was the model's variables, and is now the obs_data document.
+- A series whose values are in files (`t_path` and `value_path`) has its ground truth: circulatory_autogen loads its
+  `value` from them before checking, so the port no longer reports it as missing `value`.
 
 ## 0.6.3 (2026-12-10)
 

@@ -2026,6 +2026,57 @@
    "error": "Series data item 'V_series' specifies both embedded 'value' and 't_path'/'value_path' (.npy files). Use one source only: either embed 'value' in the JSON or provide 't_path' and 'value_path', not both."
   },
   {
+   "name": "a series from files",
+   "data_items": [
+    {
+     "data_item_name": "V_series",
+     "data_type": "series",
+     "unit": "mV",
+     "operands": [
+      "membrane/V"
+     ],
+     "std": 0.5,
+     "value_path": "tests/resources/series_value.npy",
+     "t_path": "tests/resources/series_t.npy"
+    }
+   ],
+   "result": [
+    {
+     "data_item_name": "V_series",
+     "data_type": "series",
+     "unit": "mV",
+     "weight": 1.0,
+     "operands": [
+      "membrane/V"
+     ],
+     "operation": null,
+     "trace_name_for_plotting": "membrane/V",
+     "item_name_for_plotting": "membrane/V",
+     "operation_kwargs": {},
+     "cost_kwargs": {},
+     "value": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "std": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "experiment_idx": 0,
+     "subexperiment_idx": 0,
+     "plot_type": null,
+     "plot_color": null,
+     "cost_type": "gaussian_MLE",
+     "obs_dt": 0.1,
+     "prob_dist_params": null,
+     "source": null,
+     "comment": null
+    }
+   ]
+  },
+  {
    "name": "a legacy key and its replacement",
    "data_items": [
     {
