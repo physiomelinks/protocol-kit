@@ -4,13 +4,13 @@
  * place (experiment and sub-experiment), value and std, and share the rest, which is edited once for them all. This
  * is a view only: the document keeps one data item per point, as CA reads it, and each edit gives a new document.
  */
-import { DATA_ITEM_VOCABULARY } from './dataItemVocabulary.js'
+import { DATA_ITEM_VOCABULARY, PLOT_TYPES, POOLED, SAME_SCALE_OPERATIONS } from './dataItemVocabulary.js'
 import { buildDataItem, editDataItems, isRowDataItem, listDataItems, readDataItem } from './dataItems.js'
 import { nameDataItemForPlotting } from './dataItemValidation.js'
 import { isMapping } from './protocolShapes.js'
 
 // The fields of a row that every point of a figure shares.
-export const FIGURE_FIELDS = ['operands', 'operation', 'operationKwargs', 'unit', 'traceName', 'itemName', 'dataReference', 'plotType', 'plotColor', 'weight', 'costType', 'costKwargs', 'comment']
+export const FIGURE_FIELDS = ['operands', 'operation', 'operationKwargs', 'unit', 'traceName', 'itemName', 'dataReference', 'plotType', 'plotVs', 'plotColor', 'weight', 'costType', 'costKwargs', 'comment']
 // The keys of an item that are its point's own, left out when a new point copies another.
 const POINT_KEYS = ['data_item_name', 'variable', 'value', 'std', 'experiment_idx', 'subexperiment_idx']
 
@@ -59,6 +59,31 @@ export function listDataFigures(document, vocabulary = DATA_ITEM_VOCABULARY) {
  */
 export const countItemsInNoFigure = (document, vocabulary = DATA_ITEM_VOCABULARY) =>
   listDataItems(document).length - listDataFigures(document, vocabulary).reduce((count, figure) => count + figure.points.length, 0)
+
+/**
+ * The plot_types a data item with none set is drawn with, by circulatory_autogen's rule (`resolved_plot_types`), which
+ * its parser applies to an item it reads, so an editor shows it rather than writing it. Its unit is its trace's when it
+ * is the unit of a series item on the same first operand, or, with none, when its operation keeps its operand's units
+ * (`SAME_SCALE_OPERATIONS`) or it has none; CA reads no model units, so neither does this. A constant in another unit
+ * cannot sit on its trace, so is drawn on its pooled figure only; one in its trace's unit is drawn on the trace, and
+ * pooled too when another constant has its label.
+ *
+ * @param {Object} row - One of the document's, as listDataItems gives.
+ * @param {Object|Array} document
+ * @param {string[]} [plotTypes] - The plot types offered.
+ * @returns {string[]|null} Null for the data type's own default (horizontal for a constant), and when `plotTypes` has
+ *   no pooled figure.
+ */
+export function defaultPlotType(row, document, plotTypes = PLOT_TYPES) {
+  if (row?.dataType !== 'constant' || !plotTypes?.includes(POOLED)) return null
+  const rows = listDataItems(document)
+  const trace = rows.find(({ dataType, operands }) => dataType === 'series' && operands[0] === row.operands[0])
+  const isSameUnit = trace ? trace.unit === row.unit : !row.operation || SAME_SCALE_OPERATIONS.has(row.operation)
+  if (!isSameUnit) return [POOLED]
+  const label = nameDataItemForPlotting(row.original)
+  const sharing = rows.filter(({ dataType, original }) => dataType === 'constant' && nameDataItemForPlotting(original) === label)
+  return sharing.length > 1 ? ['horizontal', POOLED] : null
+}
 
 /**
  * Changes what a figure's points share, on each of them: its FIGURE_FIELDS, or a series' value, std and obs_dt. An

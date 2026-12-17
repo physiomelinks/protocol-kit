@@ -21,16 +21,30 @@ describe('validateDataItems', () => {
     expect(validateDataItems({ protocol_info: PROTOCOL_INFO })).toEqual({ errors: [], warnings: [], itemErrors: [], itemWarnings: [], sharedErrors: [] })
   })
 
-  it('takes a plot_type list, with at most one separate_vs_* type, as circulatory_autogen #804 does', () => {
-    expect(check([{ ...PEAK, plot_type: ['separate_vs_subexp', 'horizontal'] }]).errors).toEqual([])
-    expect(check([{ ...PEAK, plot_type: 'horizontal' }]).errors).toEqual([])
-    expect(check([{ ...PEAK, plot_type: ['separate_vs_subexp', 'separate_vs_params_to_change', 'None'] }]).itemErrors[0]).toEqual([
-      "data_item 'V_peak' has plot_type ['separate_vs_subexp', 'separate_vs_params_to_change']: a list holds at most one of " +
-        'separate_vs_subexp, separate_vs_params_to_change.',
-    ])
+  it('takes a plot_type list, as circulatory_autogen #804 does', () => {
+    expect(check([{ ...PEAK, plot_type: ['horizontal', 'pooled'] }]).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_type: 'pooled_vs_exp_name' }]).errors).toEqual([])
     expect(check([{ ...PEAK, plot_type: [] }]).itemErrors[0]).toEqual([
       "Invalid data_item value types:\nrow 0, column 'plot_type': expected (<class 'str'>,), got <class 'list'>",
     ])
+  })
+
+  it('refuses a plot_vs that is no params_to_change entry, or two in one pooled figure, as circulatory_autogen #817 does', () => {
+    const protocol = { protocol_info: { ...PROTOCOL_INFO, params_to_change: { 'b/k': [[1, 2], [3]], 'a/g': [[1, 2], [3]] } } }
+    const first = { ...PEAK, experiment_idx: 0 }
+    const other = { ...PEAK, data_item_name: 'V_peak_2', experiment_idx: 1 }
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, plot_vs: null }], protocol).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_vs: 'a/x' }], protocol).errors).toEqual([
+      "data_item 'V_peak' has plot_vs 'a/x', which is not a params_to_change entry of protocol_info (a/g, b/k).",
+    ])
+    expect(check([{ ...PEAK, plot_vs: 'a/x' }]).errors).toEqual([
+      "data_item 'V_peak' has plot_vs 'a/x', which is not a params_to_change entry of protocol_info (it has none).",
+    ])
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, plot_vs: 'b/k' }], protocol).sharedErrors).toEqual([
+      "data_items 'V_peak' and 'V_peak_2' share the label 'membrane/V (max)', so they are drawn on one pooled figure, but name different " +
+        "plot_vs ('a/g', 'b/k'); give them the same one.",
+    ])
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, operation: 'min', plot_vs: 'b/k' }], protocol).errors).toEqual([])
   })
 
   it("gives each item CA's own error, and goes on to the next", () => {

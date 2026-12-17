@@ -162,21 +162,31 @@
                 @update:document="(edited) => addReference(row, edited)"
               />
             </template>
-            <div v-else-if="column.key === 'plot'" class="od-field">
-              <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.plot">plot_type</span>
-              <span v-if="!isEditable" class="od-text">{{ plotLabel(row) }}</span>
-              <select v-else :value="plotChoice(row)" aria-label="plot_type" @change="(event) => choosePlot(row, event.target.value)">
-                <option :value="DEFAULT_PLOT">{{ defaultPlotLabel(row) }}</option>
-                <option v-for="plotType in ['', ...vocabulary.plotTypes]" :key="plotType" :value="plotType">{{ plotType || '(none)' }}</option>
-                <option :value="SEVERAL_PLOTS">several types</option>
-              </select>
-              <span v-if="isEditable && Array.isArray(row.plotType)" class="od-plot-types" data-testid="plot-types">
-                <label v-for="plotType in vocabulary.plotTypes" :key="plotType" class="od-check">
-                  <input type="checkbox" :checked="row.plotType.includes(plotType)" :aria-label="`plot_type ${plotType}`" @change="(event) => togglePlot(row, plotType, event.target.checked)" />
-                  {{ plotType }}
-                </label>
-              </span>
-            </div>
+            <template v-else-if="column.key === 'plot'">
+              <div class="od-field">
+                <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.plot">plot_type</span>
+                <span v-if="!isEditable" class="od-text">{{ plotLabel(row) }}</span>
+                <select v-else :value="plotChoice(row)" aria-label="plot_type" @change="(event) => choosePlot(row, event.target.value)">
+                  <option :value="DEFAULT_PLOT">{{ defaultPlotLabel(row) }}</option>
+                  <option v-for="plotType in ['', ...vocabulary.plotTypes]" :key="plotType" :value="plotType">{{ plotType || '(none)' }}</option>
+                  <option :value="SEVERAL_PLOTS">several types</option>
+                </select>
+                <span v-if="isEditable && Array.isArray(row.plotType)" class="od-plot-types" data-testid="plot-types">
+                  <label v-for="plotType in vocabulary.plotTypes" :key="plotType" class="od-check">
+                    <input type="checkbox" :checked="row.plotType.includes(plotType)" :aria-label="`plot_type ${plotType}`" @change="(event) => togglePlot(row, plotType, event.target.checked)" />
+                    {{ plotType }}
+                  </label>
+                </span>
+              </div>
+              <label v-if="row.plotVs || drawsPooled(row)">
+                <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.plotVs">plot_vs</span>
+                <span v-if="!isEditable" class="od-text">{{ row.plotVs || '(automatic)' }}</span>
+                <select v-else :value="row.plotVs" aria-label="plot_vs" @change="(event) => edit(row, { plotVs: event.target.value })">
+                  <option value="">(automatic)</option>
+                  <option v-for="name in plotVsChoices(row)" :key="name" :value="name">{{ name }}</option>
+                </select>
+              </label>
+            </template>
             <label v-else-if="column.key === 'weight'">
               <span class="od-has-help" v-tooltip.top="DATA_ITEM_HELP.weight">weight</span>
               <span v-if="!isEditable" class="od-text">{{ row.weight }}</span>
@@ -275,10 +285,10 @@ import { DATA_ITEM_HELP, FIGURE_HELP, describeOperation } from './fieldHelp.js'
 import { labelExperiment, labelSubexperiment } from './itemPlaces.js'
 import { DATA_ITEM_COLUMNS, isReadOnlyPreset, resolveDataItemColumns } from './dataItemColumns.js'
 import './obsDataRows.css'
-import { countItemsInNoFigure, listDataFigures, removeDataFigure, setFigurePoints, updateDataFigure } from '../core/dataFigures.js'
+import { countItemsInNoFigure, defaultPlotType, listDataFigures, removeDataFigure, setFigurePoints, updateDataFigure } from '../core/dataFigures.js'
 import { addDataItem, createDataItem, listDataItems, updateDataItem } from '../core/dataItems.js'
 import { findPlotLabelProblem, validateDataItems } from '../core/dataItemValidation.js'
-import { DATA_ITEM_COST_TYPES, DATA_ITEM_VOCABULARY, defaultPlotType } from '../core/dataItemVocabulary.js'
+import { DATA_ITEM_COST_TYPES, DATA_ITEM_VOCABULARY, POOLED } from '../core/dataItemVocabulary.js'
 import { findFreeItemName } from '../core/predictionItems.js'
 import { isMapping } from '../core/protocolShapes.js'
 
@@ -469,6 +479,22 @@ function plotLabel(row) {
   if (row.plotType == null) return defaultPlotLabel(row)
   return [row.plotType].flat().join(' + ') || '(none)'
 }
+
+/**
+ * Whether a row is drawn on a pooled figure against a params_to_change value, which its plot_vs chooses.
+ *
+ * @param {Object} row
+ * @returns {boolean}
+ */
+const drawsPooled = (row) => [row.plotType ?? defaultPlotType(row, props.document, props.vocabulary.plotTypes)].flat().includes(POOLED)
+
+/**
+ * The params_to_change entries a row's pooled figure can be drawn against, and its own when it is none of them.
+ *
+ * @param {Object} row
+ * @returns {string[]}
+ */
+const plotVsChoices = (row) => [...new Set([...Object.keys(props.document?.protocol_info?.params_to_change ?? {}), row.plotVs])].filter(Boolean)
 
 /**
  * Changes an item.

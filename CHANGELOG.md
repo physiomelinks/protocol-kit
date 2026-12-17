@@ -2,16 +2,23 @@
 
 ## Unreleased
 
+- `pooled` and `pooled_vs_exp_name` (circulatory_autogen #817) replace the plot types `separate_vs_subexp` and
+  `separate_vs_params_to_change`, which no CA release read: one figure of every constant of a label, whatever its
+  experiment, against an input that varies or against the experiment. `POOLED` and `POOLED_VS_EXP_NAME` replace
+  `SEPARATE_VS_SUBEXP` and `SEPARATE_VS_PARAMS_TO_CHANGE`, and `subexpInput` is gone.
+- A data item's `plot_vs` names the `params_to_change` entry its pooled figure is drawn against. Rows read and write it
+  (`plotVs`), the editor offers it where an item is pooled and sets it on every point of the figure, and one that is no
+  `params_to_change` entry, or two in one figure, get CA's own errors.
 - A data item's `plot_type` may be a list of types (circulatory_autogen #804): CA draws the item once per type, so a
-  constant can sit on its trace and on a figure of its own. Rows read and write a list (`readPlotType`), and the
-  editor's plot_type box offers "several types" with a tick box per type. A list holding two separate_vs_* types gets
-  CA's own error.
+  constant can sit on its trace and on a pooled figure. Rows read and write a list (`readPlotType`), and the editor's
+  plot_type box offers "several types" with a tick box per type.
+- An explicit null `plot_type` is read as no marker, as CA reads it, not as the default.
 - `defaultPlotType(row, document, plotTypes)` gives the plot types CA's parser gives an item with none set
-  (`resolved_plot_types`, Q-0370), and the editor shows them in the box's "(default)" option rather than writing them.
+  (`resolved_plot_types`, Q-0383), and the editor shows them in the box's "(default)" option rather than writing them.
   A constant's unit is its trace's when it is that of a series item on the same first operand, else when its
-  operation keeps its operand's units (`SAME_SCALE_OPERATIONS`) or it has none. In another unit it goes on a figure
-  of its own only; in its trace's unit, with several sub-experiments, on that figure and on its trace. It no longer
-  reads model units: its second argument was the model's variables, and is now the obs_data document.
+  operation keeps its operand's units (`SAME_SCALE_OPERATIONS`) or it has none. In another unit it is pooled only; in
+  its trace's unit it is on the trace, and pooled too when another constant has its label. It no longer reads model
+  units: its second argument was the model's variables, and is now the obs_data document.
 - A series whose values are in files (`t_path` and `value_path`) has its ground truth: circulatory_autogen loads its
   `value` from them before checking, so the port no longer reports it as missing `value`.
 

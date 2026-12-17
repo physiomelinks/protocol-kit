@@ -10,7 +10,7 @@ import { isMapping } from './protocolShapes.js'
 import { LEGACY_KEYS, REPLACED_KEYS, readOperation } from './predictionValidation.js'
 
 // How a file may spell "no marker", as CA reads a plot_type.
-const NO_PLOT_SPELLINGS = ['None', 'none', 'NONE', 'null', 'Null']
+const NO_PLOT_SPELLINGS = [null, '', 'None', 'none', 'NONE', 'null', 'Null', 'NULL', 'nan']
 // The keys circulatory_autogen requires of every data item, written whether or not they changed. A unit an item lacks
 // stays missing until one is given, so CA's error for it stays, rather than a unit of '' it accepts.
 const REQUIRED_FIELDS = ['name', 'dataType', 'operands']
@@ -35,7 +35,7 @@ const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.strin
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
- * A plot_type as a row holds it: null for none set (CA's default), '' for no marker, a type, or a list of types (CA
+ * A plot_type as a row holds it: null for none set (CA's default), '' for no marker (an explicit null, or 'None'), a type, or a list of types (CA
  * draws the item once per type, so a constant can sit on its trace and on a figure of its own). A list keeps no
  * no-marker spelling.
  *
@@ -44,8 +44,8 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
  */
 export function readPlotType(plotType) {
   const one = (type) => (type === 'timeseries' ? 'series' : String(type))
-  if (Array.isArray(plotType)) return plotType.filter((type) => type != null && type !== '' && !NO_PLOT_SPELLINGS.includes(type)).map(one)
-  if (plotType == null) return null
+  if (Array.isArray(plotType)) return plotType.filter((type) => !NO_PLOT_SPELLINGS.includes(type)).map(one)
+  if (plotType === undefined) return null
   return NO_PLOT_SPELLINGS.includes(plotType) ? '' : one(plotType)
 }
 
@@ -57,9 +57,9 @@ export function readPlotType(plotType) {
  * @returns {{name: string, dataType: string, operands: string[], unit: string, operation: string, operationKwargs:
  *   Object, value: number|number[]|null, std: number|number[]|null, obsDt: number|null, probDistParams: Object|null,
  *   weight: number|null, experiment: number, subexperiment: number, costType: string, costKwargs: Object, plotType:
- *   string|string[]|null, plotColor: string, traceName: string, itemName: string, dataReference: string, comment:
+ *   string|string[]|null, plotVs: string, plotColor: string, traceName: string, itemName: string, dataReference: string, comment:
  *   string, isValueEditable: boolean, original: Object}} `operation` and `costType` are '' for none (CA's default
- *   cost); `plotType` is as `readPlotType` gives; `traceName` and `itemName` are '' for CA's defaults;
+ *   cost); `plotType` is as `readPlotType` gives; `plotVs` is '' for CA's choice; `traceName` and `itemName` are '' for CA's defaults;
  *   `dataReference` is the item's `source` when it has none. `isValueEditable` is false for a frequency, or a series
  *   read from files.
  */
@@ -86,6 +86,7 @@ export function readDataItem(item) {
     costType: text(entry.cost_type),
     costKwargs: isMapping(entry.cost_kwargs) ? copy(entry.cost_kwargs) : {},
     plotType,
+    plotVs: text(entry.plot_vs),
     plotColor: text(entry.plot_color),
     traceName: text(entry.trace_name_for_plotting ?? entry.name_for_plotting),
     itemName: text(entry.item_name_for_plotting),
@@ -121,6 +122,7 @@ export const createDataItem = ({ experiment = 0, subexperiment = 0 } = {}) => ({
   costType: '',
   costKwargs: {},
   plotType: null,
+  plotVs: '',
   plotColor: '',
   traceName: '',
   itemName: '',
@@ -169,6 +171,7 @@ const WRITERS = {
   // Kept with no cost_type, as CA gives them to its default cost func.
   costKwargs: (item, { costKwargs }) => setOrDelete(item, 'cost_kwargs', costKwargs, isEmptyMapping),
   plotType: (item, { plotType }) => setOrDelete(item, 'plot_type', plotType === '' ? 'None' : plotType),
+  plotVs: (item, { plotVs }) => setOrDelete(item, 'plot_vs', plotVs),
   plotColor: (item, { plotColor }) => setOrDelete(item, 'plot_color', plotColor),
   traceName: (item, { traceName }) => {
     setOrDelete(item, 'trace_name_for_plotting', traceName)
