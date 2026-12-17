@@ -13,6 +13,7 @@
   constant can sit on its trace and on a pooled figure. Rows read and write a list (`readPlotType`), and the editor's
   plot_type box offers "several types" with a tick box per type.
 - An explicit null `plot_type` is read as no marker, as CA reads it, not as the default.
+- `resolvePlotTypes(document)` gives every data item's plot types at once, as CA's parser does.
 - `defaultPlotType(row, document, plotTypes)` gives the plot types CA's parser gives an item with none set
   (`resolved_plot_types`, Q-0383), and the editor shows them in the box's "(default)" option rather than writing them.
   A constant's unit is its trace's when it is that of a series item on the same first operand, else when its

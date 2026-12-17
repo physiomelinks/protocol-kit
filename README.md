@@ -202,7 +202,7 @@ const { errors, warnings, itemErrors, itemWarnings, sharedErrors } = validateDat
 ```
 
 A row holds an item's fields under the names CUFLynx's editor gave them (`readDataItem`): `''` is no operation and the
-default cost, a `plotType` of null CA's default (`defaultPlotType`) and `''` no marker (`'None'`), and a `plotVs` and
+default cost, a `plotType` of null CA's default (`defaultPlotType`, or `resolvePlotTypes` for a whole document) and `''` no marker (`'None'`), and a `plotVs` and
 labels left `''` CA's choices. `buildDataItem` writes only the fields that changed, so an item read and written back is the same, keys it
 doesn't know of included; `updateDataItem` renames an item where other data items' `operation_kwargs` name it.
 `isRowDataItem(row, vocabulary)` says whether the editor lists an item as a row, for a host counting them. Every

@@ -5,8 +5,9 @@
  * is a view only: the document keeps one data item per point, as CA reads it, and each edit gives a new document.
  */
 import { DATA_ITEM_VOCABULARY, PLOT_TYPES, POOLED, SAME_SCALE_OPERATIONS } from './dataItemVocabulary.js'
-import { buildDataItem, editDataItems, isRowDataItem, listDataItems, readDataItem } from './dataItems.js'
+import { buildDataItem, editDataItems, isRowDataItem, listDataItems, readDataItem, readPlotType } from './dataItems.js'
 import { nameDataItemForPlotting } from './dataItemValidation.js'
+import { readOperation } from './predictionValidation.js'
 import { isMapping } from './protocolShapes.js'
 
 // The fields of a row that every point of a figure shares.
@@ -60,29 +61,74 @@ export function listDataFigures(document, vocabulary = DATA_ITEM_VOCABULARY) {
 export const countItemsInNoFigure = (document, vocabulary = DATA_ITEM_VOCABULARY) =>
   listDataItems(document).length - listDataFigures(document, vocabulary).reduce((count, figure) => count + figure.points.length, 0)
 
+const findTrace = (item) => (Array.isArray(item.operands) && item.operands.length ? String(item.operands[0]) : '')
+const readDataType = (item) => (item.data_type === 'timeseries' ? 'series' : (item.data_type ?? 'constant'))
+const listRawItems = (document) => {
+  const items = Array.isArray(document) ? document : (document?.data_items ?? document?.data_item)
+  return Array.isArray(items) ? items : []
+}
+
 /**
- * The plot_types a data item with none set is drawn with, by circulatory_autogen's rule (`resolved_plot_types`), which
- * its parser applies to an item it reads, so an editor shows it rather than writing it. Its unit is its trace's when it
+ * Makes the rule that gives an item of a document its default plot_types, reading the document once: the unit of the
+ * series on each first operand, and how many constants have each label.
+ *
+ * @param {Object|Array} document
+ * @param {string[]} plotTypes - The plot types offered.
+ * @returns {function(Object): string[]}
+ */
+function makeDefaultPlotTypes(document, plotTypes) {
+  const traceUnits = new Map()
+  const labelCounts = new Map()
+  for (const item of listRawItems(document).filter(isMapping)) {
+    const dataType = readDataType(item)
+    if (dataType === 'series' && !traceUnits.has(findTrace(item))) traceUnits.set(findTrace(item), item.unit ?? '')
+    if (dataType !== 'constant') continue
+    const label = nameDataItemForPlotting(item)
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
+  }
+  return (item) => {
+    const dataType = readDataType(item)
+    if (dataType !== 'constant') return [dataType]
+    if (!plotTypes.includes(POOLED)) return ['horizontal']
+    const trace = findTrace(item)
+    const operation = readOperation(item.operation)
+    const isSameUnit = traceUnits.has(trace) ? traceUnits.get(trace) === (item.unit ?? '') : !operation || SAME_SCALE_OPERATIONS.has(operation)
+    if (!isSameUnit) return [POOLED]
+    return labelCounts.get(nameDataItemForPlotting(item)) > 1 ? ['horizontal', POOLED] : ['horizontal']
+  }
+}
+
+/**
+ * The plot_types each of a document's data items is drawn with, as circulatory_autogen's parser gives them
+ * (`resolved_plot_types`): those it sets, none for no marker, else its default. A constant's unit is its trace's when it
  * is the unit of a series item on the same first operand, or, with none, when its operation keeps its operand's units
- * (`SAME_SCALE_OPERATIONS`) or it has none; CA reads no model units, so neither does this. A constant in another unit
- * cannot sit on its trace, so is drawn on its pooled figure only; one in its trace's unit is drawn on the trace, and
- * pooled too when another constant has its label.
+ * (`SAME_SCALE_OPERATIONS`) or it has none; CA reads no model units, so neither does this. One in another unit cannot
+ * sit on its trace, so is drawn on its pooled figure only; one in its trace's unit is drawn on the trace, and pooled
+ * too when another constant has its label.
+ *
+ * @param {Object|Array} document
+ * @returns {Array<string[]>} One list per data item, in order.
+ */
+export function resolvePlotTypes(document) {
+  const defaultOf = makeDefaultPlotTypes(document, PLOT_TYPES)
+  return listRawItems(document).map((item) => {
+    if (!isMapping(item)) return []
+    return [readPlotType(item.plot_type) ?? defaultOf(item)].flat().filter(Boolean)
+  })
+}
+
+/**
+ * The plot_types a row with none set is drawn with (`resolvePlotTypes`), which an editor shows rather than writes.
  *
  * @param {Object} row - One of the document's, as listDataItems gives.
  * @param {Object|Array} document
  * @param {string[]} [plotTypes] - The plot types offered.
- * @returns {string[]|null} Null for the data type's own default (horizontal for a constant), and when `plotTypes` has
- *   no pooled figure.
+ * @returns {string[]|null} Null for the data type's own default (horizontal for a constant).
  */
 export function defaultPlotType(row, document, plotTypes = PLOT_TYPES) {
-  if (row?.dataType !== 'constant' || !plotTypes?.includes(POOLED)) return null
-  const rows = listDataItems(document)
-  const trace = rows.find(({ dataType, operands }) => dataType === 'series' && operands[0] === row.operands[0])
-  const isSameUnit = trace ? trace.unit === row.unit : !row.operation || SAME_SCALE_OPERATIONS.has(row.operation)
-  if (!isSameUnit) return [POOLED]
-  const label = nameDataItemForPlotting(row.original)
-  const sharing = rows.filter(({ dataType, original }) => dataType === 'constant' && nameDataItemForPlotting(original) === label)
-  return sharing.length > 1 ? ['horizontal', POOLED] : null
+  if (!isMapping(row?.original)) return null
+  const types = makeDefaultPlotTypes(document, plotTypes ?? [])(row.original)
+  return types.includes(POOLED) ? types : null
 }
 
 /**

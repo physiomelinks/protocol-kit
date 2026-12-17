@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { addDataItem, buildDataItem, createDataItem, isRowDataItem, listDataItems, readDataItem, removeDataItem, updateDataItem } from '../../src/core/dataItems.js'
-import { defaultPlotType, listDataFigures, updateDataFigure } from '../../src/core/dataFigures.js'
+import { defaultPlotType, listDataFigures, resolvePlotTypes, updateDataFigure } from '../../src/core/dataFigures.js'
 import { readObsDataOptions } from '../../src/core/dataItemVocabulary.js'
 import { readDataItemsAsCircAutogen } from '../../src/core/dataItemValidation.js'
 import { removeSubExperiment } from '../../src/core/protocolEditing.js'
@@ -270,6 +270,25 @@ describe('defaultPlotType', () => {
   it("keeps the data type's own default for a series, and when the vocabulary lacks a pooled figure", () => {
     expect(defaultOf([SERIES])).toBeNull()
     expect(defaultOf([item('ms'), SERIES], ['horizontal'])).toBeNull()
+  })
+})
+
+describe('resolvePlotTypes', () => {
+  it("gives every item's plot types, in order: its own, none for no marker, else its default", () => {
+    const named = { ...PEAK, item_name_for_plotting: 'peaks' }
+    const dataItems = [
+      named,
+      { ...named, plot_type: ['vertical', 'None'] },
+      { ...PEAK, plot_type: null },
+      { ...PEAK, plot_type: 'pooled_vs_exp_name' },
+      { ...PEAK, unit: 'ms' },
+      { data_type: 'timeseries', unit: 'mV', operands: ['membrane/V'] },
+      null,
+    ]
+    const expected = [['horizontal', 'pooled'], ['vertical'], [], ['pooled_vs_exp_name'], ['pooled'], ['series'], []]
+    expect(resolvePlotTypes({ data_items: dataItems })).toEqual(expected)
+    expect(resolvePlotTypes(dataItems)).toEqual(expected)
+    expect(resolvePlotTypes(null)).toEqual([])
   })
 })
 
