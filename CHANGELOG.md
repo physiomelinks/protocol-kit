@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.6 (2026-12-18)
+
 - A user operation's number kwarg, such as a ratio's `denominator` of default 1, takes another data item's name too, as
   circulatory_autogen resolves one: the editor shows the name, and offers to make a reference. A name set in a number
   kwarg of circulatory_autogen's own operation shows as well; both boxes were empty (CUFLynx #604).
