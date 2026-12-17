@@ -170,14 +170,16 @@ export const DATA_ITEM_VOCABULARY = {
 
 /**
  * Reads a keyword argument of CUFLynx's options. CUFLynx calls one whose default is None a string, which an editor
- * would write as text, so its type is worked out as CA's own are (describeKwarg).
+ * would write as text, so its type is worked out as CA's own are (describeKwarg). A user operation's number may be
+ * another item's name too, as a ratio's denominator of default 1 is: CA resolves a name in any kwarg.
  *
  * @param {{name: string, default: *, type: string}} kwarg
  * @param {boolean} takesNoOperands
+ * @param {boolean} isUserOperation - Whether the operation is none of CA's own.
  * @returns {{name: string, default: *, type: string}}
  */
-function readOptionKwarg({ name, default: value, type }, takesNoOperands) {
-  if (type === 'integer') return { name, default: value ?? null, type: 'number' }
+function readOptionKwarg({ name, default: value, type }, takesNoOperands, isUserOperation) {
+  if (type === 'integer' || type === 'number') return { name, default: value ?? null, type: isUserOperation ? 'number_or_data_item' : 'number' }
   if (type === 'string' && typeof value !== 'string') return describeKwarg(name, value ?? null, takesNoOperands)
   return { name, default: value ?? null, type }
 }
@@ -206,7 +208,7 @@ export function readObsDataOptions(options) {
       return {
         name,
         operands: names,
-        kwargs: Array.isArray(kwargsOf[name]) ? kwargsOf[name].map((kwarg) => readOptionKwarg(kwarg, !names.length)) : (own?.kwargs ?? []),
+        kwargs: Array.isArray(kwargsOf[name]) ? kwargsOf[name].map((kwarg) => readOptionKwarg(kwarg, !names.length, !own)) : (own?.kwargs ?? []),
         acceptsAny: !!operands?.variadic,
         differentiable: name in differentiable ? !!differentiable[name] : !!own?.differentiable,
       }

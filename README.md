@@ -364,10 +364,10 @@ sub-experiment.
 **Data items.** `DataItemsSection` has CUFLynx's rows, `name | value | std | operation | exp | sub`, and under the
 chevron the operands (each labelled `x1`, `x2`... as CA's func names them, `time` among the variables), trace label,
 unit, weight, `cost_type` (the default named) and its kwargs, `plot_type` (and `plot_vs` when pooled), the operation's kwargs (another item's name
-for an operation of no operands), data_reference (where the data came from; an item's `source` is read as it, as
+for an operation of no operands; a number or a name for a user operation's number), data_reference (where the data came from; an item's `source` is read as it, as
 CA #618 reads it) and comment. A row CA would refuse is tinted red and says why, read-only
-too; one whose operation CA can't differentiate is tinted orange, with CUFLynx's warning. Data items plotted together
-(one `item_name_for_plotting`) are one row, "N points": what they share is edited once, and their details open on a
+too; one whose operation CA can't differentiate is tinted orange, with CUFLynx's warning. Data items drawn pooled
+under one `item_name_for_plotting` are one row, "N points": what they share is edited once, and their details open on a
 table of their points with Add point. Points come from a CSV, a file or pasted (`x, value[, std]`), put where a
 protocol input is nearest x or in order, shown before they are applied; "Import data items from CSV", under the list,
 makes a set at once, and "Add time series" a series whose samples a `t, value[, std]` CSV gives. An item a row can't

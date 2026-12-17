@@ -175,7 +175,8 @@ describe('readObsDataOptions', () => {
       ['max', ['x']],
       ['mine', ['t', 'V']],
     ])
-    expect(vocabulary.operations[1].kwargs).toEqual([{ name: 'threshold', default: 0, type: 'number' }])
+    // A user operation's number may be another item's name too.
+    expect(vocabulary.operations[1].kwargs).toEqual([{ name: 'threshold', default: 0, type: 'number_or_data_item' }])
     expect(vocabulary.costTypes.map(({ name, isMLE, acceptsAny }) => [name, isMLE, acceptsAny])).toEqual([
       ['MSE', false, true],
       ['custom', true, true],
@@ -183,6 +184,12 @@ describe('readObsDataOptions', () => {
     expect(vocabulary.defaultCostType).toBe('MSE')
     expect(vocabulary.dataTypes).toEqual(['constant', 'series', 'frequency'])
     expect(readObsDataOptions(null)).toBe(DATA_ITEM_VOCABULARY)
+  })
+
+  it("keeps a number of CA's own operations a number", () => {
+    const vocabulary = readObsDataOptions({ operations: ['max_in_range'], operation_kwargs_schema: { max_in_range: [{ name: 'start_frac', default: 0, type: 'number' }] } })
+    expect(DATA_ITEM_OPERATIONS.some(({ name }) => name === 'max_in_range')).toBe(true)
+    expect(vocabulary.operations[0].kwargs).toEqual([{ name: 'start_frac', default: 0, type: 'number' }])
   })
 
   it('reads a kwarg CUFLynx calls a string for its None default: a number or an item, or an item for no operands', () => {

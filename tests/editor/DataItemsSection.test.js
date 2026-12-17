@@ -279,10 +279,11 @@ describe("DataItemsSection, PhLynx's preset", () => {
   })
 
   it('tints the items CA refuses all the same, saying why, and names a plot_type of none', async () => {
-    mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, std: 0, plot_type: 'None' }, { ...PEAK, data_item_name: 'V_mean', value: null }, PERIOD] }, { columns: 'phlynx' })
-    // The two V_peak copies are one figure, which either point's error tints.
-    expect(rows().map((row) => row.classes('od-invalid'))).toEqual([true, false])
-    expect(rows()[0].find('.od-error').text()).toContain('2 of its 2 points have errors')
+    const pooled = { ...PEAK, plot_type: 'pooled' }
+    mountSection({ ...DOCUMENT, data_items: [{ ...PEAK, std: 0, plot_type: 'None' }, { ...pooled, std: 0 }, { ...pooled, data_item_name: 'V_mean', value: null }, PERIOD] }, { columns: 'phlynx' })
+    // The two pooled V_peak copies are one figure, which either point's error tints.
+    expect(rows().map((row) => row.classes('od-invalid'))).toEqual([true, true, false])
+    expect(rows()[1].find('.od-error').text()).toContain('2 of its 2 points have errors')
     await rows()[0].find('[aria-label="details"]').trigger('click')
     expect(rows()[0].find('.od-detail').text()).toMatch(/plot_type\s*\(none\)/)
   })
@@ -442,6 +443,34 @@ describe('DataItemsSection, a reference to divide by', () => {
     await field.setValue('0.5')
     await field.trigger('change')
     expect(lastDocument().data_items.map((item) => item.operation_kwargs)).toEqual([{ reference: 0.5 }, { reference: 0.5 }])
+  })
+
+  it("shows and edits the item a user operation's number kwarg names", async () => {
+    const ratioVocabulary = readObsDataOptions({
+      operations: ['mean', 'ratio_to'],
+      operation_operands: { ratio_to: { names: ['x'], variadic: false } },
+      operation_kwargs_schema: { ratio_to: [{ name: 'denominator', default: 1, type: 'number' }] },
+    })
+    const post = { ...ratio(1, 1.5), operation: 'ratio_to', operation_kwargs: { denominator: 'mean pressure' } }
+    mountSection({ ...RATIOS, data_items: [{ ...ratio(0, 12), data_item_name: 'mean pressure', operation: 'mean' }, post] }, { vocabulary: ratioVocabulary })
+    await rows()[1].find('[aria-label="details"]').trigger('click')
+    const field = rows()[1].find('input[aria-label="denominator"]')
+    expect(field.element.value).toBe('mean pressure')
+    expect(rows()[1].findAll('button').some((button) => button.text().startsWith('Make a reference for denominator'))).toBe(true)
+    await field.setValue('other item')
+    await field.trigger('change')
+    expect(lastDocument().data_items[1].operation_kwargs).toEqual({ denominator: 'other item' })
+    await field.setValue('2')
+    await field.trigger('change')
+    expect(lastDocument().data_items[1].operation_kwargs).toEqual({ denominator: 2 })
+  })
+
+  it("shows a name set in a number kwarg of CA's own operation, where a number box would be empty", async () => {
+    const item = { ...ratio(1, 1), operation: 'max_in_range', operation_kwargs: { start_frac: 'mean pressure' } }
+    mountSection({ ...RATIOS, data_items: [item] })
+    await rows()[0].find('[aria-label="details"]').trigger('click')
+    expect(rows()[0].find('input[aria-label="start_frac"]').element.value).toBe('mean pressure')
+    expect(rows()[0].find('input[aria-label="end_frac"]').attributes('type')).toBe('number')
   })
 
   it('makes a reference of weight 0 and sets every point to it', async () => {
