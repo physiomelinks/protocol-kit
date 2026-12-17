@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.5 (2026-12-18)
+
 - `pooled` and `pooled_vs_exp_name` (circulatory_autogen #817) replace the plot types `separate_vs_subexp` and
   `separate_vs_params_to_change`, which no CA release read: one figure of every constant of a label, whatever its
   experiment, against an input that varies or against the experiment. `POOLED` and `POOLED_VS_EXP_NAME` replace
