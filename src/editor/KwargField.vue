@@ -8,8 +8,8 @@
       <option value="">—</option>
       <option v-for="name in referenceOptions" :key="name" :value="name">{{ name }}</option>
     </select>
-    <!-- A func's argument of no default takes a number or, as CA resolves a name in any, another item: either typed. -->
-    <template v-else-if="field.type === 'number_or_data_item'">
+    <!-- An argument that takes a number or, as CA resolves a name in any, another item: either typed. -->
+    <template v-else-if="takesName">
       <input type="text" :value="formatValue(shown, '')" :aria-label="field.name" :list="listId" placeholder="a number, or an item's name" @change="(event) => change(event.target.value)" />
       <datalist :id="listId">
         <option v-for="name in references" :key="name" :value="name"></option>
@@ -50,6 +50,8 @@ const emit = defineEmits(['update:modelValue'])
 const listId = `${useId()}-items`
 
 const shown = computed(() => (props.modelValue === undefined ? props.field.default : props.modelValue))
+// A number argument set to a name is edited as text, as a number box would show it empty.
+const takesName = computed(() => props.field.type === 'number_or_data_item' || (props.field.type === 'number' && typeof props.modelValue === 'string'))
 // The other items, and the name stored when it is none of them, so a dangling reference shows, and stays.
 const referenceOptions = computed(() => (typeof props.modelValue === 'string' && props.modelValue && !props.references.includes(props.modelValue) ? [...props.references, props.modelValue] : props.references))
 
@@ -74,7 +76,7 @@ function change(text) {
   if (props.field.type === 'string') return emit('update:modelValue', text)
   const number = Number(trimmed)
   if (Number.isFinite(number)) return emit('update:modelValue', number)
-  if (props.field.type === 'number') return
+  if (props.field.type === 'number' && !takesName.value) return
   emit('update:modelValue', /^true$/i.test(trimmed) ? true : /^false$/i.test(trimmed) ? false : text)
 }
 </script>

@@ -51,6 +51,27 @@ describe('listDataFigures', () => {
     expect(figure.points).toHaveLength(2)
   })
 
+  it('groups only the items drawn pooled: one drawn on its trace alone is a figure of its own', () => {
+    const groupsOf = (...plotTypes) =>
+      listDataFigures({ data_items: plotTypes.map((plotType, index) => point(index, 1, plotType === undefined ? {} : { plot_type: plotType })) }).map(({ points }) => points.map((p) => p.index))
+    expect(groupsOf('horizontal', undefined)).toEqual([[0], [1]])
+    expect(groupsOf('horizontal', 'horizontal')).toEqual([[0], [1]])
+    expect(groupsOf('None', undefined, ['horizontal', 'pooled'])).toEqual([[0], [1, 2]])
+    expect(groupsOf('pooled', 'pooled_vs_exp_name')).toEqual([[0, 1]])
+    // Named alike but drawn on their traces, they are apart too.
+    const named = { item_name_for_plotting: 'IV', plot_type: 'horizontal' }
+    expect(listDataFigures({ data_items: [point(0, 1, named), point(1, 2, named)] })).toHaveLength(2)
+  })
+
+  it('splits a figure set to horizontal, and a point added to an item drawn so', () => {
+    const [figure] = listDataFigures(DOCUMENT)
+    expect(listDataFigures(updateDataFigure(DOCUMENT, figure, { plotType: 'horizontal' })).filter(({ shared }) => shared.operation === 'min')).toHaveLength(3)
+    const document = { data_items: [point(0, 1, { plot_type: 'horizontal' })] }
+    const [lone] = listDataFigures(document)
+    const edited = setFigurePoints(document, lone, [...lone.points, { experiment: 1, subexperiment: 1, value: 2, std: 1 }])
+    expect(listDataFigures(edited).map(({ points }) => points.map(({ name }) => name))).toEqual([['I_peak_e1'], ['I_peak_e2']])
+  })
+
   it.each(['3compartment_obs_data.json', 'Lotka_Volterra_forced_multi_trace_obs_data.json', 'NKE_pump_obs_data.json', 'SN_simple_obs_data.json', 'br-1977_obs_data.json'])(
     'leaves %s as it was when each figure is written back unchanged',
     (fileName) => {

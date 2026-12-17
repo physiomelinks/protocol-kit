@@ -1,10 +1,10 @@
 /**
- * Groups an obs_data document's data_items into the figures they were read from: the items CA plots together, those
- * sharing an item_name_for_plotting (by default their trace's name and operation). A figure's points differ in their
+ * Groups an obs_data document's data_items into the figures they were read from: the items CA plots together, the
+ * pooled ones sharing an item_name_for_plotting (by default their trace's name and operation). A figure's points differ in their
  * place (experiment and sub-experiment), value and std, and share the rest, which is edited once for them all. This
  * is a view only: the document keeps one data item per point, as CA reads it, and each edit gives a new document.
  */
-import { DATA_ITEM_VOCABULARY, PLOT_TYPES, POOLED, SAME_SCALE_OPERATIONS } from './dataItemVocabulary.js'
+import { DATA_ITEM_VOCABULARY, PLOT_TYPES, POOLED, POOLED_VS_EXP_NAME, SAME_SCALE_OPERATIONS } from './dataItemVocabulary.js'
 import { buildDataItem, editDataItems, isRowDataItem, listDataItems, readDataItem, readPlotType } from './dataItems.js'
 import { nameDataItemForPlotting } from './dataItemValidation.js'
 import { readOperation } from './predictionValidation.js'
@@ -20,8 +20,8 @@ const copy = (value) => JSON.parse(JSON.stringify(value))
 
 /**
  * Lists a document's data items as figures, in the order of their first items: the constants a row holds
- * (isRowDataItem) grouped by the name CA plots them under, and each series with its values in the file a figure of its
- * own. Other items (a frequency, a distribution, a series read from files) are in none.
+ * (isRowDataItem), those drawn pooled (resolvePlotTypes) grouped by the name CA plots them under and any other a figure
+ * of its own, and each series with its values in the file a figure of its own. Other items (a frequency, a distribution, a series read from files) are in none.
  *
  * @param {Object|Array|null} document
  * @param {Object} [vocabulary] - As DATA_ITEM_VOCABULARY.
@@ -33,11 +33,13 @@ const copy = (value) => JSON.parse(JSON.stringify(value))
 export function listDataFigures(document, vocabulary = DATA_ITEM_VOCABULARY) {
   const figures = new Map()
   const listed = []
+  const plotTypes = resolvePlotTypes(document)
   for (const row of listDataItems(document)) {
     const kind = isRowDataItem(row, vocabulary) ? 'points' : row.dataType === 'series' && row.isValueEditable && Array.isArray(row.value) ? 'series' : null
     if (!kind) continue
     const name = nameDataItemForPlotting(row.original)
-    const id = kind === 'points' ? `points:${name}` : `series:${row.index}`
+    const isPooled = kind === 'points' && plotTypes[row.index].some((type) => type === POOLED || type === POOLED_VS_EXP_NAME)
+    const id = isPooled ? `pooled:${name}` : `item:${row.index}`
     if (!figures.has(id)) {
       const figure = { key: row.index, name, isNamed: false, kind, shared: Object.fromEntries(FIGURE_FIELDS.map((field) => [field, row[field]])), mixed: [], points: [] }
       figures.set(id, figure)

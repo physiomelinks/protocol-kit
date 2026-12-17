@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A user operation's number kwarg, such as a ratio's `denominator` of default 1, takes another data item's name too, as
+  circulatory_autogen resolves one: the editor shows the name, and offers to make a reference. A name set in a number
+  kwarg of circulatory_autogen's own operation shows as well; both boxes were empty (CUFLynx #604).
+- `listDataFigures` groups only the constants drawn pooled. Others sharing a name, such as a pre and a post value
+  drawn on their own traces, each have a row (CUFLynx #604).
 - `pooled` and `pooled_vs_exp_name` (circulatory_autogen #817) replace the plot types `separate_vs_subexp` and
   `separate_vs_params_to_change`, which no CA release read: one figure of every constant of a label, whatever its
   experiment, against an input that varies or against the experiment. `POOLED` and `POOLED_VS_EXP_NAME` replace
