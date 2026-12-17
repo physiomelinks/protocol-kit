@@ -2,7 +2,7 @@
  "source": {
   "repository": "circulatory_autogen",
   "commit": "96ec5c63",
-  "plotTypes": "pooled and pooled_vs_exp_name added by hand from circulatory_autogen #818 (02c119a2)"
+  "plotTypes": "vertical_from_subexp_start, pooled and pooled_vs_exp_name added by hand from circulatory_autogen #890 (9842de87)"
  },
  "protocol_info": {
   "pre_times": [
@@ -6997,6 +6997,7 @@
   "plotTypes": [
    "horizontal",
    "vertical",
+   "vertical_from_subexp_start",
    "horizontal_from_min",
    "series",
    "frequency",

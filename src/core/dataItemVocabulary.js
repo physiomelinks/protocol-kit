@@ -10,7 +10,9 @@ import { isMapping } from './protocolShapes.js'
 // that scores against a distribution).
 export const DATA_TYPES = ['constant', 'series', 'frequency']
 // CA's VALID_PLOT_TYPES; 'None', or no plot_type for a series or a frequency, draws no marker.
-export const PLOT_TYPES = ['horizontal', 'vertical', 'horizontal_from_min', 'series', 'frequency', 'pooled', 'pooled_vs_exp_name']
+export const PLOT_TYPES = ['horizontal', 'vertical', 'vertical_from_subexp_start', 'horizontal_from_min', 'series', 'frequency', 'pooled', 'pooled_vs_exp_name']
+// CA's OLDER_PLOT_TYPES, refused when an obs_data is read; `cuflynx-upgrade obs-data` makes them pooled.
+export const OLDER_PLOT_TYPES = ['separate_vs_subexp', 'separate_vs_params_to_change']
 // The plot_type that draws a constant on a figure with every constant of its label (item_name_for_plotting), in any
 // experiment or sub-experiment, against a params_to_change value: the item's plot_vs, else the first that varies.
 export const POOLED = 'pooled'

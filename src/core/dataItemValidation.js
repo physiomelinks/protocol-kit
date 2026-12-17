@@ -7,9 +7,12 @@ import {
   DATA_ITEM_VOCABULARY,
   DATA_TYPES,
   DEFAULT_COST_TYPE,
+  OLDER_PLOT_TYPES,
+  PLOT_TYPES,
   RESERVED_COST_KWARGS,
   RESERVED_OPERATION_KWARGS,
 } from './dataItemVocabulary.js'
+import { readPlotType } from './dataItems.js'
 import {
   LEGACY_ADVICE,
   LEGACY_KEYS,
@@ -417,6 +420,42 @@ const readParamsToChange = (document) => {
 }
 
 /**
+ * Lists the plot types data items set that `isRefused`, as written and without the no-marker spellings.
+ *
+ * @param {Array} items
+ * @param {Function} isRefused - Of a plot type.
+ * @returns {string[]}
+ */
+const findPlotTypes = (items, isRefused) => items.flatMap((item) => (isMapping(item) ? [readPlotType(item.plot_type)] : [])).flat().filter((type) => type && isRefused(type))
+
+/**
+ * Refuses the older plot types, as CA does before it reads anything else (older_obs_data). `<file>` stands for the
+ * path CA names.
+ *
+ * @param {Array} items
+ * @returns {string|null} CA's error, or null.
+ */
+function checkOlderPlotTypes(items) {
+  const older = [...new Set(findPlotTypes(items, (type) => OLDER_PLOT_TYPES.includes(type)))].sort()
+  if (!older.length) return null
+  return `obs_data has items with the older plot_type ${older.join(', ')}, which libcuflynx no longer reads. Convert it once with: cuflynx-upgrade obs-data <file>`
+}
+
+/**
+ * Refuses a plot_type CA has not. Ported from CA's check_plot_types.
+ *
+ * @param {Array<Object>} items - Of good types.
+ * @returns {string|null} CA's error, or null.
+ */
+function checkPlotTypes(items) {
+  for (const item of items) {
+    const unknown = findPlotTypes([item], (type) => !PLOT_TYPES.includes(type))
+    if (unknown.length) return `data_item '${formatCell(item.data_item_name)}' has plot_type ${unknown.map(formatPythonRepr).join(', ')}, which is not one of ${PLOT_TYPES.join(', ')}.`
+  }
+  return null
+}
+
+/**
  * Checks what data items' pooled figures are drawn against: a plot_vs names a params_to_change entry, and the items of
  * one label, which share a figure, name the same one. Ported from CA's check_plot_vs.
  *
@@ -447,8 +486,8 @@ function checkPlotVs(items, paramsToChange) {
 }
 
 /**
- * Reads data items as CA does before checking them against prediction items: legacy keys migrated, series prepared,
- * their frame, then what their pooled figures are drawn against.
+ * Reads data items as CA does before checking them against prediction items: older plot types refused, legacy keys
+ * migrated, series prepared, their frame, then their plot types and what their pooled figures are drawn against.
  *
  * @param {Array} items
  * @param {Object} [options]
@@ -461,6 +500,8 @@ function checkPlotVs(items, paramsToChange) {
  */
 function readItems(items, { places = items.map((_, index) => index), isBareList = false, paramsToChange = {}, beforeFrame = () => null } = {}) {
   const fail = (error) => ({ error, rows: [] })
+  const olderError = checkOlderPlotTypes(items)
+  if (olderError) return fail(olderError)
   const badEntry = items.findIndex((item) => !isMapping(item))
   if (badEntry >= 0) return fail(`data_items[${places[badEntry]}] must be a dict, got ${formatPythonClass(items[badEntry])}`)
   let migrated
@@ -482,8 +523,8 @@ function readItems(items, { places = items.map((_, index) => index), isBareList 
   const error = beforeFrame()
   if (error) return fail(error)
   const read = readFrame(hydrated, places)
-  const plotVsError = read.error ? null : checkPlotVs(hydrated, paramsToChange)
-  return plotVsError ? fail(plotVsError) : read
+  const plotError = read.error ? null : (checkPlotTypes(hydrated) ?? checkPlotVs(hydrated, paramsToChange))
+  return plotError ? fail(plotError) : read
 }
 
 /**
@@ -509,6 +550,9 @@ const listRawItems = (document) => (Array.isArray(document) ? document : isMappi
 export function readDataItemsAsCircAutogen(document) {
   const items = listRawItems(document)
   const isBareList = Array.isArray(document)
+  const { prediction_items: predictionItems, input_items: inputItems } = isMapping(document) ? document : {}
+  const olderError = checkOlderPlotTypes([items, predictionItems, inputItems].filter(Array.isArray).flat())
+  if (olderError) return { error: olderError, dataItems: null }
   let predictionEntries = []
   const readPredictions = () => {
     if (isBareList || !isMapping(document) || !('prediction_items' in document)) return null

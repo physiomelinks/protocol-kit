@@ -6,6 +6,8 @@
   `separate_vs_params_to_change`, which no CA release read: one figure of every constant of a label, whatever its
   experiment, against an input that varies or against the experiment. `POOLED` and `POOLED_VS_EXP_NAME` replace
   `SEPARATE_VS_SUBEXP` and `SEPARATE_VS_PARAMS_TO_CHANGE`, and `subexpInput` is gone.
+- `separate_vs_subexp` and `separate_vs_params_to_change` are refused with circulatory_autogen #890's message, naming
+  `cuflynx-upgrade obs-data`, and any other unknown plot_type with the valid ones. `vertical_from_subexp_start` is one.
 - A data item's `plot_vs` names the `params_to_change` entry its pooled figure is drawn against. Rows read and write it
   (`plotVs`), the editor offers it where an item is pooled and sets it on every point of the figure, and one that is no
   `params_to_change` entry, or two in one figure, get CA's own errors.
