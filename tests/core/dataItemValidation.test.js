@@ -30,7 +30,7 @@ describe('validateDataItems', () => {
   })
 
   it('refuses the older plot types and unknown ones, as circulatory_autogen #890 does', () => {
-    const older = (types) => `obs_data has items with the older plot_type ${types}, which libcuflynx no longer reads. Convert it once with: cuflynx-upgrade obs-data <file>`
+    const older = (types) => `obs_data has items with the older plot_type ${types}, which libcuflynx no longer reads. Change to the new name "pooled".`
     const { itemErrors } = check([{ ...PEAK, plot_type: 'separate_vs_subexp' }, { ...PEAK, data_item_name: 'b', plot_type: ['horizontal', 'separate_vs_params_to_change'] }, { ...PEAK, data_item_name: 'c' }])
     expect(itemErrors).toEqual([[older('separate_vs_subexp')], [older('separate_vs_params_to_change')], []])
     expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: ['separate_vs_subexp', 'separate_vs_params_to_change'] }] }).error).toBe(older('separate_vs_params_to_change, separate_vs_subexp'))

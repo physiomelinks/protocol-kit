@@ -429,8 +429,7 @@ const readParamsToChange = (document) => {
 const findPlotTypes = (items, isRefused) => items.flatMap((item) => (isMapping(item) ? [readPlotType(item.plot_type)] : [])).flat().filter((type) => type && isRefused(type))
 
 /**
- * Refuses the older plot types, as CA does before it reads anything else (older_obs_data). `<file>` stands for the
- * path CA names.
+ * Refuses the older plot types in CA's words (check_older_plot_types), naming the type to write instead.
  *
  * @param {Array} items
  * @returns {string|null} CA's error, or null.
@@ -438,7 +437,7 @@ const findPlotTypes = (items, isRefused) => items.flatMap((item) => (isMapping(i
 function checkOlderPlotTypes(items) {
   const older = [...new Set(findPlotTypes(items, (type) => OLDER_PLOT_TYPES.includes(type)))].sort()
   if (!older.length) return null
-  return `obs_data has items with the older plot_type ${older.join(', ')}, which libcuflynx no longer reads. Convert it once with: cuflynx-upgrade obs-data <file>`
+  return `obs_data has items with the older plot_type ${older.join(', ')}, which libcuflynx no longer reads. Change to the new name "pooled".`
 }
 
 /**
