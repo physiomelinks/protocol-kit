@@ -2,7 +2,7 @@
  "source": {
   "repository": "circulatory_autogen",
   "commit": "96ec5c63",
-  "plotTypes": "separate_vs_subexp added by hand from circulatory_autogen #784 (a0ed39f1), separate_vs_params_to_change from #793"
+  "plotTypes": "vertical_from_subexp_start, pooled and pooled_vs_exp_name added by hand from circulatory_autogen #890 (9842de87)"
  },
  "protocol_info": {
   "pre_times": [
@@ -6997,11 +6997,12 @@
   "plotTypes": [
    "horizontal",
    "vertical",
+   "vertical_from_subexp_start",
    "horizontal_from_min",
    "series",
    "frequency",
-   "separate_vs_subexp",
-   "separate_vs_params_to_change"
+   "pooled",
+   "pooled_vs_exp_name"
   ],
   "defaultCostType": "gaussian_MLE",
   "operations": [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkDataItemReferences, findCloseMatches, findPlotLabelProblem, validateDataItems } from '../../src/core/dataItemValidation.js'
+import { checkDataItemReferences, findCloseMatches, findPlotLabelProblem, readDataItemsAsCircAutogen, validateDataItems } from '../../src/core/dataItemValidation.js'
 import { DATA_ITEM_OPERATIONS, DATA_ITEM_VOCABULARY, readObsDataOptions } from '../../src/core/dataItemVocabulary.js'
 
 const PROTOCOL_INFO = { pre_times: [0, 0], sim_times: [[1, 2], [3]], params_to_change: {} }
@@ -19,6 +19,44 @@ describe('validateDataItems', () => {
   it('finds nothing wrong with good items, or with none', () => {
     expect(check([PEAK, { ...PEAK, data_item_name: 'V_min', operation: 'min' }]).errors).toEqual([])
     expect(validateDataItems({ protocol_info: PROTOCOL_INFO })).toEqual({ errors: [], warnings: [], itemErrors: [], itemWarnings: [], sharedErrors: [] })
+  })
+
+  it('takes a plot_type list, as circulatory_autogen #804 does', () => {
+    expect(check([{ ...PEAK, plot_type: ['horizontal', 'pooled'] }]).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_type: 'pooled_vs_exp_name' }]).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_type: [] }]).itemErrors[0]).toEqual([
+      "Invalid data_item value types:\nrow 0, column 'plot_type': expected (<class 'str'>,), got <class 'list'>",
+    ])
+  })
+
+  it('refuses the older plot types and unknown ones, as circulatory_autogen #890 does', () => {
+    const older = (types) => `obs_data has items with the older plot_type ${types}, which libcuflynx no longer reads. Change to the new name "pooled".`
+    const { itemErrors } = check([{ ...PEAK, plot_type: 'separate_vs_subexp' }, { ...PEAK, data_item_name: 'b', plot_type: ['horizontal', 'separate_vs_params_to_change'] }, { ...PEAK, data_item_name: 'c' }])
+    expect(itemErrors).toEqual([[older('separate_vs_subexp')], [older('separate_vs_params_to_change')], []])
+    expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: ['separate_vs_subexp', 'separate_vs_params_to_change'] }] }).error).toBe(older('separate_vs_params_to_change, separate_vs_subexp'))
+    expect(check([PEAK], { prediction_items: [{ data_item_name: 'p', plot_type: 'separate_vs_subexp' }] }).errors).toContain(older('separate_vs_subexp'))
+    expect(check([{ ...PEAK, plot_type: ['horizontal', 'sideways'] }]).errors).toEqual([
+      "data_item 'V_peak' has plot_type 'sideways', which is not one of horizontal, vertical, vertical_from_subexp_start, horizontal_from_min, series, frequency, pooled, pooled_vs_exp_name.",
+    ])
+    for (const plot_type of ['vertical_from_subexp_start', 'None', null]) expect(check([{ ...PEAK, plot_type }]).errors).toEqual([])
+  })
+
+  it('refuses a plot_vs that is no params_to_change entry, or two in one pooled figure, as circulatory_autogen #817 does', () => {
+    const protocol = { protocol_info: { ...PROTOCOL_INFO, params_to_change: { 'b/k': [[1, 2], [3]], 'a/g': [[1, 2], [3]] } } }
+    const first = { ...PEAK, experiment_idx: 0 }
+    const other = { ...PEAK, data_item_name: 'V_peak_2', experiment_idx: 1 }
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, plot_vs: null }], protocol).errors).toEqual([])
+    expect(check([{ ...PEAK, plot_vs: 'a/x' }], protocol).errors).toEqual([
+      "data_item 'V_peak' has plot_vs 'a/x', which is not a params_to_change entry of protocol_info (a/g, b/k).",
+    ])
+    expect(check([{ ...PEAK, plot_vs: 'a/x' }]).errors).toEqual([
+      "data_item 'V_peak' has plot_vs 'a/x', which is not a params_to_change entry of protocol_info (it has none).",
+    ])
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, plot_vs: 'b/k' }], protocol).sharedErrors).toEqual([
+      "data_items 'V_peak' and 'V_peak_2' share the label 'membrane/V (max)', so they are drawn on one pooled figure, but name different " +
+        "plot_vs ('a/g', 'b/k'); give them the same one.",
+    ])
+    expect(check([{ ...first, plot_vs: 'a/g' }, { ...other, operation: 'min', plot_vs: 'b/k' }], protocol).errors).toEqual([])
   })
 
   it("gives each item CA's own error, and goes on to the next", () => {

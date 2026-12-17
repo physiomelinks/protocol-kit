@@ -202,8 +202,8 @@ const { errors, warnings, itemErrors, itemWarnings, sharedErrors } = validateDat
 ```
 
 A row holds an item's fields under the names CUFLynx's editor gave them (`readDataItem`): `''` is no operation and the
-default cost, a `plotType` of null the data type's default and `''` no marker (`'None'`), and labels left `''` CA's
-defaults. `buildDataItem` writes only the fields that changed, so an item read and written back is the same, keys it
+default cost, a `plotType` of null CA's default (`defaultPlotType`, or `resolvePlotTypes` for a whole document) and `''` no marker (`'None'`), and a `plotVs` and
+labels left `''` CA's choices. `buildDataItem` writes only the fields that changed, so an item read and written back is the same, keys it
 doesn't know of included; `updateDataItem` renames an item where other data items' `operation_kwargs` name it.
 `isRowDataItem(row, vocabulary)` says whether the editor lists an item as a row, for a host counting them. Every
 edit gives each item an `experiment_idx` and `subexperiment_idx` once one has them, as CA refuses a column some lack.
@@ -363,7 +363,7 @@ sub-experiment.
 
 **Data items.** `DataItemsSection` has CUFLynx's rows, `name | value | std | operation | exp | sub`, and under the
 chevron the operands (each labelled `x1`, `x2`... as CA's func names them, `time` among the variables), trace label,
-unit, weight, `cost_type` (the default named) and its kwargs, `plot_type`, the operation's kwargs (another item's name
+unit, weight, `cost_type` (the default named) and its kwargs, `plot_type` (and `plot_vs` when pooled), the operation's kwargs (another item's name
 for an operation of no operands), data_reference (where the data came from; an item's `source` is read as it, as
 CA #618 reads it) and comment. A row CA would refuse is tinted red and says why, read-only
 too; one whose operation CA can't differentiate is tinted orange, with CUFLynx's warning. Data items plotted together

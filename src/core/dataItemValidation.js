@@ -3,7 +3,16 @@
  * same order and with the same messages, its pandas frame's quirks included; then, for an editor, what CA checks only
  * when it runs: operation_kwargs and cost_kwargs against its funcs, and references to other items.
  */
-import { DATA_ITEM_VOCABULARY, DATA_TYPES, DEFAULT_COST_TYPE, RESERVED_COST_KWARGS, RESERVED_OPERATION_KWARGS } from './dataItemVocabulary.js'
+import {
+  DATA_ITEM_VOCABULARY,
+  DATA_TYPES,
+  DEFAULT_COST_TYPE,
+  OLDER_PLOT_TYPES,
+  PLOT_TYPES,
+  RESERVED_COST_KWARGS,
+  RESERVED_OPERATION_KWARGS,
+} from './dataItemVocabulary.js'
+import { readPlotType } from './dataItems.js'
 import {
   LEGACY_ADVICE,
   LEGACY_KEYS,
@@ -29,6 +38,9 @@ const NUMBER = "(<class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class
 const NUMBER_OR_ARRAY = "(<class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class 'numpy.floating'>, <class 'list'>, <class 'numpy.ndarray'>)"
 const LIST_OR_NUMBER = "(<class 'list'>, <class 'tuple'>, <class 'numpy.ndarray'>, <class 'int'>, <class 'float'>, <class 'numpy.integer'>, <class 'numpy.floating'>)"
 const isString = (value) => typeof value === 'string'
+// A plot_type is one type or a list of them (circulatory_autogen #804). Its type error keeps the text of the CA the
+// vectors come from (tests/resources/data-item-vectors.json); later CAs report types from the obs_data schema.
+const isPlotType = (value) => isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString))
 const isNumber = (value) => typeof value === 'boolean' || typeof value === 'number'
 const isNumberOrArray = (value) => isNumber(value) || Array.isArray(value)
 const REQUIRED = 'required'
@@ -49,7 +61,8 @@ const SCHEMA = {
   std: { types: NUMBER_OR_ARRAY, isAllowed: isNumberOrArray, fallback: () => NaN },
   experiment_idx: { types: INTEGER, isAllowed: (value) => typeof value === 'boolean' || Number.isInteger(value), isInteger: true, fallback: () => 0 },
   subexperiment_idx: { types: INTEGER, isAllowed: (value) => typeof value === 'boolean' || Number.isInteger(value), isInteger: true, fallback: () => 0 },
-  plot_type: { types: STRING, isAllowed: isString, fallback: () => null },
+  plot_type: { types: STRING, isAllowed: isPlotType, fallback: () => null },
+  plot_vs: { types: STRING, isAllowed: isString, fallback: () => null },
   plot_color: { types: STRING, isAllowed: isString, fallback: () => null },
   comment: { types: STRING, isAllowed: isString, fallback: () => null },
   cost_type: { types: STRING, isAllowed: isString, fallback: () => DEFAULT_COST_TYPE },
@@ -168,8 +181,8 @@ export function nameDataItemForPlotting(item) {
   } catch {
     entry = { ...item }
   }
-  if (!isMissing(entry.item_name_for_plotting)) return formatCell(entry.item_name_for_plotting)
-  const traceName = isMissing(entry.trace_name_for_plotting) ? defaultTraceName(entry) : entry.trace_name_for_plotting
+  if (!isMissing(entry.item_name_for_plotting) && entry.item_name_for_plotting !== '') return formatCell(entry.item_name_for_plotting)
+  const traceName = isMissing(entry.trace_name_for_plotting) || entry.trace_name_for_plotting === '' ? defaultTraceName(entry) : entry.trace_name_for_plotting
   return defaultItemName(traceName, entry.operation)
 }
 
@@ -396,19 +409,98 @@ function readFrame(items, places) {
 }
 
 /**
- * Reads data items as CA does before checking them against prediction items: legacy keys migrated, series prepared,
- * then their frame.
+ * A document's params_to_change, {} when it has none.
+ *
+ * @param {Object|Array} document
+ * @returns {Object}
+ */
+const readParamsToChange = (document) => {
+  const paramsToChange = isMapping(document) ? document.protocol_info?.params_to_change : null
+  return isMapping(paramsToChange) ? paramsToChange : {}
+}
+
+/**
+ * Lists the plot types data items set that `isRefused`, as written and without the no-marker spellings.
+ *
+ * @param {Array} items
+ * @param {Function} isRefused - Of a plot type.
+ * @returns {string[]}
+ */
+const findPlotTypes = (items, isRefused) => items.flatMap((item) => (isMapping(item) ? [readPlotType(item.plot_type)] : [])).flat().filter((type) => type && isRefused(type))
+
+/**
+ * Refuses the older plot types in CA's words (check_older_plot_types), naming the type to write instead.
+ *
+ * @param {Array} items
+ * @returns {string|null} CA's error, or null.
+ */
+function checkOlderPlotTypes(items) {
+  const older = [...new Set(findPlotTypes(items, (type) => OLDER_PLOT_TYPES.includes(type)))].sort()
+  if (!older.length) return null
+  return `obs_data has items with the older plot_type ${older.join(', ')}, which libcuflynx no longer reads. Change to the new name "pooled".`
+}
+
+/**
+ * Refuses a plot_type CA has not. Ported from CA's check_plot_types.
+ *
+ * @param {Array<Object>} items - Of good types.
+ * @returns {string|null} CA's error, or null.
+ */
+function checkPlotTypes(items) {
+  for (const item of items) {
+    const unknown = findPlotTypes([item], (type) => !PLOT_TYPES.includes(type))
+    if (unknown.length) return `data_item '${formatCell(item.data_item_name)}' has plot_type ${unknown.map(formatPythonRepr).join(', ')}, which is not one of ${PLOT_TYPES.join(', ')}.`
+  }
+  return null
+}
+
+/**
+ * Checks what data items' pooled figures are drawn against: a plot_vs names a params_to_change entry, and the items of
+ * one label, which share a figure, name the same one. Ported from CA's check_plot_vs.
+ *
+ * @param {Array<Object>} items - Of good types.
+ * @param {Object} paramsToChange
+ * @returns {string|null} CA's error, or null.
+ */
+function checkPlotVs(items, paramsToChange) {
+  const chosen = new Map()
+  for (const item of items) {
+    if (isMissing(item.plot_vs)) continue
+    const name = formatCell(item.data_item_name)
+    if (!Object.hasOwn(paramsToChange, item.plot_vs)) {
+      const keys = Object.keys(paramsToChange).sort().join(', ') || 'it has none'
+      return `data_item '${name}' has plot_vs '${item.plot_vs}', which is not a params_to_change entry of protocol_info (${keys}).`
+    }
+    const label = nameDataItemForPlotting(item)
+    if (!chosen.has(label)) chosen.set(label, { plotVs: item.plot_vs, name })
+    const other = chosen.get(label)
+    if (other.plotVs !== item.plot_vs) {
+      return (
+        `data_items '${other.name}' and '${name}' share the label '${label}', so they are drawn on one pooled figure, but name different ` +
+        `plot_vs ('${other.plotVs}', '${item.plot_vs}'); give them the same one.`
+      )
+    }
+  }
+  return null
+}
+
+/**
+ * Reads data items as CA does before checking them against prediction items: older plot types refused, legacy keys
+ * migrated, series prepared, their frame, then their plot types and what their pooled figures are drawn against.
  *
  * @param {Array} items
  * @param {Object} [options]
  * @param {number[]} [options.places] - Each item's place in data_items; by default its own.
  * @param {boolean} [options.isBareList] - A document of data items alone, whose series CA doesn't prepare.
+ * @param {Object} [options.paramsToChange] - protocol_info's params_to_change.
  * @param {Function} [options.beforeFrame] - What CA reads between the series and the frame (the prediction items):
  *   gives an error, or null.
  * @returns {{error: string|null, rows: Array<Object>}}
  */
-function readItems(items, { places = items.map((_, index) => index), isBareList = false, beforeFrame = () => null } = {}) {
+function readItems(items, { places = items.map((_, index) => index), isBareList = false, paramsToChange = {}, beforeFrame = () => null } = {}) {
   const fail = (error) => ({ error, rows: [] })
+  const olderError = checkOlderPlotTypes(items)
+  if (olderError) return fail(olderError)
   const badEntry = items.findIndex((item) => !isMapping(item))
   if (badEntry >= 0) return fail(`data_items[${places[badEntry]}] must be a dict, got ${formatPythonClass(items[badEntry])}`)
   let migrated
@@ -429,7 +521,9 @@ function readItems(items, { places = items.map((_, index) => index), isBareList 
   }
   const error = beforeFrame()
   if (error) return fail(error)
-  return readFrame(hydrated, places)
+  const read = readFrame(hydrated, places)
+  const plotError = read.error ? null : (checkPlotTypes(hydrated) ?? checkPlotVs(hydrated, paramsToChange))
+  return plotError ? fail(plotError) : read
 }
 
 /**
@@ -455,6 +549,9 @@ const listRawItems = (document) => (Array.isArray(document) ? document : isMappi
 export function readDataItemsAsCircAutogen(document) {
   const items = listRawItems(document)
   const isBareList = Array.isArray(document)
+  const { prediction_items: predictionItems, input_items: inputItems } = isMapping(document) ? document : {}
+  const olderError = checkOlderPlotTypes([items, predictionItems, inputItems].filter(Array.isArray).flat())
+  if (olderError) return { error: olderError, dataItems: null }
   let predictionEntries = []
   const readPredictions = () => {
     if (isBareList || !isMapping(document) || !('prediction_items' in document)) return null
@@ -464,7 +561,7 @@ export function readDataItemsAsCircAutogen(document) {
   }
   let rows = []
   if (Array.isArray(items)) {
-    const read = readItems(items, { isBareList, beforeFrame: readPredictions })
+    const read = readItems(items, { isBareList, paramsToChange: readParamsToChange(document), beforeFrame: readPredictions })
     if (read.error) return { error: read.error, dataItems: null }
     rows = read.rows
   } else {
@@ -674,11 +771,12 @@ export function validateDataItems(document, { vocabulary = DATA_ITEM_VOCABULARY 
   const simTimes = isMapping(document) && Array.isArray(document.protocol_info?.sim_times) ? document.protocol_info.sim_times : null
   const operations = new Set((vocabulary.operations ?? []).map(({ name }) => name))
   const costTypes = new Set((vocabulary.costTypes ?? []).map(({ name }) => name))
+  const paramsToChange = readParamsToChange(document)
   const itemErrors = items.map(() => [])
   const itemWarnings = items.map(() => [])
   let isEachRead = true
   items.forEach((item, index) => {
-    const { error, rows } = readItems([item], { places: [index], isBareList })
+    const { error, rows } = readItems([item], { places: [index], isBareList, paramsToChange })
     if (error) {
       itemErrors[index].push(error)
       isEachRead = false

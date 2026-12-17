@@ -10,7 +10,7 @@ import { isMapping } from './protocolShapes.js'
 import { LEGACY_KEYS, REPLACED_KEYS, readOperation } from './predictionValidation.js'
 
 // How a file may spell "no marker", as CA reads a plot_type.
-const NO_PLOT_SPELLINGS = ['None', 'none', 'NONE', 'null', 'Null']
+const NO_PLOT_SPELLINGS = [null, '', 'None', 'none', 'NONE', 'null', 'Null', 'NULL', 'nan']
 // The keys circulatory_autogen requires of every data item, written whether or not they changed. A unit an item lacks
 // stays missing until one is given, so CA's error for it stays, rather than a unit of '' it accepts.
 const REQUIRED_FIELDS = ['name', 'dataType', 'operands']
@@ -35,6 +35,21 @@ const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.strin
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
+ * A plot_type as a row holds it: null for none set (CA's default), '' for no marker (an explicit null, or 'None'), a type, or a list of types (CA
+ * draws the item once per type, so a constant can sit on its trace and on a figure of its own). A list keeps no
+ * no-marker spelling.
+ *
+ * @param {*} plotType - The item's plot_type.
+ * @returns {string|string[]|null}
+ */
+export function readPlotType(plotType) {
+  const one = (type) => (type === 'timeseries' ? 'series' : String(type))
+  if (Array.isArray(plotType)) return plotType.filter((type) => !NO_PLOT_SPELLINGS.includes(type)).map(one)
+  if (plotType === undefined) return null
+  return NO_PLOT_SPELLINGS.includes(plotType) ? '' : one(plotType)
+}
+
+/**
  * Reads a data item as a row for an editor's form. Legacy keys (`variable`, `name_for_plotting`) are read as their
  * replacements; a field the item doesn't set is CA's default, or empty where CA's default depends on the others.
  *
@@ -42,16 +57,16 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b)
  * @returns {{name: string, dataType: string, operands: string[], unit: string, operation: string, operationKwargs:
  *   Object, value: number|number[]|null, std: number|number[]|null, obsDt: number|null, probDistParams: Object|null,
  *   weight: number|null, experiment: number, subexperiment: number, costType: string, costKwargs: Object, plotType:
- *   string|null, plotColor: string, traceName: string, itemName: string, dataReference: string, comment: string,
- *   isValueEditable: boolean, original: Object}} `operation` and `costType` are '' for none (CA's default cost);
- *   `plotType` is null for none set (CA's default for the data type) and '' for no marker; `traceName` and `itemName`
- *   are '' for CA's defaults; `dataReference` is the item's `source` when it has none. `isValueEditable` is false for a
- *   frequency, or a series read from files.
+ *   string|string[]|null, plotVs: string, plotColor: string, traceName: string, itemName: string, dataReference: string, comment:
+ *   string, isValueEditable: boolean, original: Object}} `operation` and `costType` are '' for none (CA's default
+ *   cost); `plotType` is as `readPlotType` gives; `plotVs` is '' for CA's choice; `traceName` and `itemName` are '' for CA's defaults;
+ *   `dataReference` is the item's `source` when it has none. `isValueEditable` is false for a frequency, or a series
+ *   read from files.
  */
 export function readDataItem(item) {
   const entry = isMapping(item) ? item : {}
   const dataType = entry.data_type === 'timeseries' ? 'series' : typeof entry.data_type === 'string' ? entry.data_type : 'constant'
-  const plotType = entry.plot_type == null ? null : NO_PLOT_SPELLINGS.includes(entry.plot_type) ? '' : entry.plot_type === 'timeseries' ? 'series' : String(entry.plot_type)
+  const plotType = readPlotType(entry.plot_type)
   const isFromFiles = dataType === 'series' && entry.value == null && !!(entry.value_path || entry.vm_path || entry.im_path)
   const text = (value) => (typeof value === 'string' ? value : '')
   return {
@@ -71,6 +86,7 @@ export function readDataItem(item) {
     costType: text(entry.cost_type),
     costKwargs: isMapping(entry.cost_kwargs) ? copy(entry.cost_kwargs) : {},
     plotType,
+    plotVs: text(entry.plot_vs),
     plotColor: text(entry.plot_color),
     traceName: text(entry.trace_name_for_plotting ?? entry.name_for_plotting),
     itemName: text(entry.item_name_for_plotting),
@@ -106,6 +122,7 @@ export const createDataItem = ({ experiment = 0, subexperiment = 0 } = {}) => ({
   costType: '',
   costKwargs: {},
   plotType: null,
+  plotVs: '',
   plotColor: '',
   traceName: '',
   itemName: '',
@@ -154,6 +171,7 @@ const WRITERS = {
   // Kept with no cost_type, as CA gives them to its default cost func.
   costKwargs: (item, { costKwargs }) => setOrDelete(item, 'cost_kwargs', costKwargs, isEmptyMapping),
   plotType: (item, { plotType }) => setOrDelete(item, 'plot_type', plotType === '' ? 'None' : plotType),
+  plotVs: (item, { plotVs }) => setOrDelete(item, 'plot_vs', plotVs),
   plotColor: (item, { plotColor }) => setOrDelete(item, 'plot_color', plotColor),
   traceName: (item, { traceName }) => {
     setOrDelete(item, 'trace_name_for_plotting', traceName)

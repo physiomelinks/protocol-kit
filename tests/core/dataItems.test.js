@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { addDataItem, buildDataItem, createDataItem, isRowDataItem, listDataItems, readDataItem, removeDataItem, updateDataItem } from '../../src/core/dataItems.js'
-import { defaultPlotType, readObsDataOptions, SEPARATE_VS_PARAMS_TO_CHANGE, SEPARATE_VS_SUBEXP, subexpInput } from '../../src/core/dataItemVocabulary.js'
+import { defaultPlotType, listDataFigures, resolvePlotTypes, updateDataFigure } from '../../src/core/dataFigures.js'
+import { readObsDataOptions } from '../../src/core/dataItemVocabulary.js'
 import { readDataItemsAsCircAutogen } from '../../src/core/dataItemValidation.js'
 import { removeSubExperiment } from '../../src/core/protocolEditing.js'
 
@@ -95,6 +96,21 @@ describe('readDataItem and buildDataItem', () => {
     const row = readDataItem({ ...PEAK, plot_type: 'vertical' })
     expect(buildDataItem({ ...row, plotType: '' }).plot_type).toBe('None')
     expect('plot_type' in buildDataItem({ ...row, plotType: null })).toBe(false)
+  })
+
+  it("reads an explicit null as no marker, as CA does, and keeps it when it isn't edited", () => {
+    const item = { ...PEAK, plot_type: null }
+    expect(readDataItem(item).plotType).toBe('')
+    expect(readDataItem(PEAK).plotType).toBeNull()
+    expect(buildDataItem({ ...readDataItem(item), weight: 2 })).toEqual({ ...item, weight: 2 })
+  })
+
+  it('reads and writes a list of plot types, dropping the no-marker spellings in it', () => {
+    const row = readDataItem({ ...PEAK, plot_type: ['pooled', 'None', null, 'timeseries', 'horizontal'] })
+    expect(row.plotType).toEqual(['pooled', 'series', 'horizontal'])
+    expect(buildDataItem({ ...row, plotType: ['horizontal', 'pooled'] }).plot_type).toEqual(['horizontal', 'pooled'])
+    expect(readDataItem({ ...PEAK, plot_type: [] }).plotType).toEqual([])
+    expect(buildDataItem({ ...row, plotType: [] }).plot_type).toEqual([])
   })
 
   it('round-trips the labels, colour, data_reference and comment, and drops them when cleared', () => {
@@ -220,47 +236,69 @@ describe('addDataItem, updateDataItem and removeDataItem', () => {
 })
 
 describe('defaultPlotType', () => {
-  const variables = [{ name: 'membrane/V', unit: 'mV' }, { name: 'cell/Ca' }]
-  const constant = (unit, operands = ['membrane/V']) => ({ dataType: 'constant', operands, unit })
+  const SERIES = { data_item_name: 'V', data_type: 'series', unit: 'mV', operands: ['membrane/V'] }
+  const item = (unit, change = {}) => ({ data_item_name: 'a', data_type: 'constant', operands: ['membrane/V'], unit, operation: 'max', ...change })
+  /** The default of the first of `dataItems`, in a document of them all. */
+  const defaultOf = (dataItems, plotTypes) => {
+    const document = { data_items: dataItems }
+    return defaultPlotType(listDataItems(document)[0], document, plotTypes)
+  }
 
-  it('draws a constant in units other than its variable\'s on a figure of its own', () => {
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant(' mV '), variables)).toBeNull()
+  it("draws a constant in its trace's unit on the trace, and pooled too when another constant has its label", () => {
+    expect(defaultOf([item('mV'), SERIES])).toBeNull()
+    expect(defaultOf([item('mV'), SERIES, item('mV', { data_item_name: 'b', experiment_idx: 1 })])).toEqual(['horizontal', 'pooled'])
+    expect(defaultOf([item('mV'), SERIES, item('mV', { data_item_name: 'b', operation: 'min' })])).toBeNull()
+    const named = { item_name_for_plotting: 'peaks' }
+    expect(defaultOf([item('mV', named), item('mV', { ...named, data_item_name: 'b', operation: 'min' })])).toEqual(['horizontal', 'pooled'])
+    // A series of its label is not a constant to pool with.
+    expect(defaultOf([item('mV', named), { ...SERIES, ...named }])).toBeNull()
   })
 
-  it('reads the unit of the variable a period is measured on, not of the time', () => {
-    expect(defaultPlotType(constant('s', ['time', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('s', ['environment/t', 'membrane/V']), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('mV', ['time', 'membrane/V']), variables)).toBeNull()
+  it('draws a constant in another unit on its pooled figure only', () => {
+    expect(defaultOf([item('ms'), SERIES])).toEqual(['pooled'])
+    expect(defaultOf([item('ms'), SERIES, item('ms', { data_item_name: 'b' })])).toEqual(['pooled'])
   })
 
-  it('keeps CA\'s default when a unit is unknown, for a series, and when the vocabulary lacks it', () => {
-    expect(defaultPlotType(constant('', ['membrane/V']), variables)).toBeNull()
-    expect(defaultPlotType(constant('mM', ['cell/Ca']), variables)).toBeNull()
-    expect(defaultPlotType(constant('ms', ['other/x']), variables)).toBeNull()
-    expect(defaultPlotType({ ...constant('ms'), dataType: 'series' }, variables)).toBeNull()
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal'])).toBeNull()
+  it("reads the trace's unit from a series item on the same first operand, else from the operation", () => {
+    expect(defaultOf([item('ms')])).toBeNull()
+    expect(defaultOf([item('ms', { operation: undefined })])).toBeNull()
+    expect(defaultOf([item('s', { operation: 'first_peak_time' })])).toEqual(['pooled'])
+    // A period's first operand is the time, which no series records.
+    expect(defaultOf([item('s', { operands: ['time', 'membrane/V'], operation: 'first_peak_time' }), SERIES])).toEqual(['pooled'])
+  })
+
+  it("keeps the data type's own default for a series, and when the vocabulary lacks a pooled figure", () => {
+    expect(defaultOf([SERIES])).toBeNull()
+    expect(defaultOf([item('ms'), SERIES], ['horizontal'])).toBeNull()
   })
 })
 
-describe('separate_vs_params_to_change', () => {
-  const variables = [{ name: 'membrane/V', unit: 'mV' }]
-  const constant = (unit, experiment = 0) => ({ dataType: 'constant', operands: ['membrane/V'], unit, experiment })
-  const protocol = { params_to_change: { 'a/trace': [['tr', 'tr'], ['tr', 'tr']], 'a/same': [[1, 1], [2, 2]], 'a/g': [[5, 15], [3, 3]] } }
-
-  it('reads the first input that is a number in each sub-experiment and not the same in all, as CA does', () => {
-    expect(subexpInput(protocol.params_to_change, 0)).toEqual({ name: 'a/g', values: [5, 15] })
-    expect(subexpInput(protocol.params_to_change, 1)).toBeNull()
-    expect(subexpInput({ 'a/gap': [[1, null]] }, 0)).toBeNull()
-    expect(subexpInput(undefined, 0)).toBeNull()
+describe('resolvePlotTypes', () => {
+  it("gives every item's plot types, in order: its own, none for no marker, else its default", () => {
+    const named = { ...PEAK, item_name_for_plotting: 'peaks' }
+    const dataItems = [
+      named,
+      { ...named, plot_type: ['vertical', 'None'] },
+      { ...PEAK, plot_type: null },
+      { ...PEAK, plot_type: 'pooled_vs_exp_name' },
+      { ...PEAK, unit: 'ms' },
+      { data_type: 'timeseries', unit: 'mV', operands: ['membrane/V'] },
+      null,
+    ]
+    const expected = [['horizontal', 'pooled'], ['vertical'], [], ['pooled_vs_exp_name'], ['pooled'], ['series'], []]
+    expect(resolvePlotTypes({ data_items: dataItems })).toEqual(expected)
+    expect(resolvePlotTypes(dataItems)).toEqual(expected)
+    expect(resolvePlotTypes(null)).toEqual([])
   })
+})
 
-  it('is the default for a constant in other units when its experiment varies such an input', () => {
-    expect(defaultPlotType(constant('ms'), variables, undefined, protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
-    expect(defaultPlotType(constant('ms', 1), variables, undefined, protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('mV'), variables, undefined, protocol)).toBeNull()
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_subexp'], protocol)).toBe(SEPARATE_VS_SUBEXP)
-    expect(defaultPlotType(constant('ms'), variables, ['horizontal', 'separate_vs_params_to_change'], protocol)).toBe(SEPARATE_VS_PARAMS_TO_CHANGE)
+describe('plot_vs', () => {
+  it('is read, written and shared by the points of a figure', () => {
+    const points = [{ ...PEAK, experiment_idx: 0 }, { ...PEAK, data_item_name: 'V_peak_2', experiment_idx: 1 }]
+    const document = { ...DOCUMENT, data_items: points }
+    const edited = updateDataFigure(document, listDataFigures(document)[0], { plotVs: 'a/g' })
+    expect(edited.data_items).toEqual(points.map((point) => ({ ...point, plot_vs: 'a/g' })))
+    expect(listDataItems(edited).map(({ plotVs }) => plotVs)).toEqual(['a/g', 'a/g'])
+    expect(updateDataFigure(edited, listDataFigures(edited)[0], { plotVs: '' }).data_items).toEqual(points)
   })
 })
