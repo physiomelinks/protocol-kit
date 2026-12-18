@@ -37,6 +37,7 @@ describe('validateDataItems', () => {
     // Only data_items, after the checks CA's obs_data schema makes, as check_older_plot_types runs.
     const predictions = { prediction_items: [{ data_item_name: 'p', plot_type: 'separate_vs_subexp' }], input_items: [{ plot_type: 'separate_vs_subexp' }] }
     expect(check([PEAK], predictions).errors).not.toContain(older('separate_vs_subexp'))
+    expect(readDataItemsAsCircAutogen({ protocol_info: PROTOCOL_INFO, data_items: [PEAK], ...predictions }).error).toBe("Unknown keys in prediction_items[0] not in schema: ['plot_type']")
     expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: 'separate_vs_subexp', std: 'wide' }] }).error).toMatch(/^Invalid data_item value types:\nrow 0, column 'std'/)
     expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', colour: 'red' }]).itemErrors[0]).toEqual(["Unknown data_item keys not in schema: ['colour']"])
     expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', data_type: 'scalar' }]).itemErrors[0][0]).toMatch(/^Unknown data_item data_type/)

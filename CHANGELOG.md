@@ -3,8 +3,8 @@
 ## Unreleased
 
 - The older plot types are refused where circulatory_autogen #890 refuses them: after the checks its obs_data schema
-  makes (unknown keys, missing keys, value types, data types), and in data_items only. A prediction or input item's
-  plot_type is not refused for them, and an item's other schema errors show before this one.
+  makes (unknown keys, missing keys, value types, data types), and in data_items only: an item's other schema errors
+  show before this one, and a prediction item's plot_type is refused as the key CA's schema has not.
 
 ## 0.6.6 (2026-12-18)
 
