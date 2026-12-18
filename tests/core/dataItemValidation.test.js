@@ -41,6 +41,8 @@ describe('validateDataItems', () => {
     expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: 'separate_vs_subexp', std: 'wide' }] }).error).toMatch(/^Invalid data_item value types:\nrow 0, column 'std'/)
     expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', colour: 'red' }]).itemErrors[0]).toEqual(["Unknown data_item keys not in schema: ['colour']"])
     expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', data_type: 'scalar' }]).itemErrors[0][0]).toMatch(/^Unknown data_item data_type/)
+    // A constant's ground truth is CA's to check after its schema, so after the older plot types.
+    expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: 'separate_vs_subexp', value: null }] }).error).toBe(older('separate_vs_subexp'))
     expect(check([{ ...PEAK, plot_type: ['horizontal', 'sideways'] }]).errors).toEqual([
       "data_item 'V_peak' has plot_type 'sideways', which is not one of horizontal, vertical, vertical_from_subexp_start, horizontal_from_min, series, frequency, pooled, pooled_vs_exp_name.",
     ])
