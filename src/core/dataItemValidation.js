@@ -329,7 +329,9 @@ function buildColumn(items, key) {
 
 /**
  * Reads data items as CA's parser builds and checks its frame of them: unknown keys, then each column's default and
- * types, then data types, ground truths, the type errors found, and each item's value's shape.
+ * types, then data types, ground truths, the type errors found, and each item's value's shape. The older plot types
+ * are refused once the checks CA's obs_data schema makes have passed (unknown and missing keys, data types and value
+ * types), before the ground truths, as CA's check_older_plot_types runs after its schema validation.
  *
  * @param {Array<Object>} items - Migrated and hydrated.
  * @param {number[]} places - Each item's place in data_items, for messages.
@@ -381,6 +383,9 @@ function readFrame(items, places) {
     )
   }
   if (badTypes.length) return fail(`Unknown data_item data_type(s) ${formatPythonList(badTypes)}. Valid data_types: ${formatPythonList(DATA_TYPES)}.`)
+  const typeError = typeErrors.length ? `Invalid data_item value types:\n${typeErrors.join('\n')}` : null
+  const olderError = checkOlderPlotTypes(items)
+  if (olderError) return fail(typeError ?? olderError)
   const noGroundTruth = rows.flatMap((row) => {
     if (!isMissing(row.prob_dist_params)) return []
     // A series whose values are in files has them loaded by CA before this check; the port can't read them.
@@ -394,7 +399,7 @@ function readFrame(items, places) {
         `against a distribution ${DISTRIBUTION_COSTS}. ${noGroundTruth.join('; ')}`
     )
   }
-  if (typeErrors.length) return fail(`Invalid data_item value types:\n${typeErrors.join('\n')}`)
+  if (typeError) return fail(typeError)
   for (const [index, row] of rows.entries()) {
     const read = (key) => (isMissing(row[key]) ? null : row[key])
     const shapeError = checkValueShape(`data_items[${places[index]}] ('${formatCell(row.data_item_name)}')`, {
@@ -485,8 +490,9 @@ function checkPlotVs(items, paramsToChange) {
 }
 
 /**
- * Reads data items as CA does before checking them against prediction items: older plot types refused, legacy keys
- * migrated, series prepared, their frame, then their plot types and what their pooled figures are drawn against.
+ * Reads data items as CA does before checking them against prediction items: legacy keys migrated, series prepared,
+ * their frame (which refuses the older plot types after the checks CA's obs_data schema makes), then their plot types
+ * and what their pooled figures are drawn against.
  *
  * @param {Array} items
  * @param {Object} [options]
@@ -499,8 +505,6 @@ function checkPlotVs(items, paramsToChange) {
  */
 function readItems(items, { places = items.map((_, index) => index), isBareList = false, paramsToChange = {}, beforeFrame = () => null } = {}) {
   const fail = (error) => ({ error, rows: [] })
-  const olderError = checkOlderPlotTypes(items)
-  if (olderError) return fail(olderError)
   const badEntry = items.findIndex((item) => !isMapping(item))
   if (badEntry >= 0) return fail(`data_items[${places[badEntry]}] must be a dict, got ${formatPythonClass(items[badEntry])}`)
   let migrated
@@ -549,9 +553,6 @@ const listRawItems = (document) => (Array.isArray(document) ? document : isMappi
 export function readDataItemsAsCircAutogen(document) {
   const items = listRawItems(document)
   const isBareList = Array.isArray(document)
-  const { prediction_items: predictionItems, input_items: inputItems } = isMapping(document) ? document : {}
-  const olderError = checkOlderPlotTypes([items, predictionItems, inputItems].filter(Array.isArray).flat())
-  if (olderError) return { error: olderError, dataItems: null }
   let predictionEntries = []
   const readPredictions = () => {
     if (isBareList || !isMapping(document) || !('prediction_items' in document)) return null

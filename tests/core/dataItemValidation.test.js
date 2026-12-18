@@ -34,7 +34,15 @@ describe('validateDataItems', () => {
     const { itemErrors } = check([{ ...PEAK, plot_type: 'separate_vs_subexp' }, { ...PEAK, data_item_name: 'b', plot_type: ['horizontal', 'separate_vs_params_to_change'] }, { ...PEAK, data_item_name: 'c' }])
     expect(itemErrors).toEqual([[older('separate_vs_subexp')], [older('separate_vs_params_to_change')], []])
     expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: ['separate_vs_subexp', 'separate_vs_params_to_change'] }] }).error).toBe(older('separate_vs_params_to_change, separate_vs_subexp'))
-    expect(check([PEAK], { prediction_items: [{ data_item_name: 'p', plot_type: 'separate_vs_subexp' }] }).errors).toContain(older('separate_vs_subexp'))
+    // Only data_items, after the checks CA's obs_data schema makes, as check_older_plot_types runs.
+    const predictions = { prediction_items: [{ data_item_name: 'p', plot_type: 'separate_vs_subexp' }], input_items: [{ plot_type: 'separate_vs_subexp' }] }
+    expect(check([PEAK], predictions).errors).not.toContain(older('separate_vs_subexp'))
+    expect(readDataItemsAsCircAutogen({ protocol_info: PROTOCOL_INFO, data_items: [PEAK], ...predictions }).error).toBe("Unknown keys in prediction_items[0] not in schema: ['plot_type']")
+    expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: 'separate_vs_subexp', std: 'wide' }] }).error).toMatch(/^Invalid data_item value types:\nrow 0, column 'std'/)
+    expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', colour: 'red' }]).itemErrors[0]).toEqual(["Unknown data_item keys not in schema: ['colour']"])
+    expect(check([{ ...PEAK, plot_type: 'separate_vs_subexp', data_type: 'scalar' }]).itemErrors[0][0]).toMatch(/^Unknown data_item data_type/)
+    // A constant's ground truth is CA's to check after its schema, so after the older plot types.
+    expect(readDataItemsAsCircAutogen({ data_items: [{ ...PEAK, plot_type: 'separate_vs_subexp', value: null }] }).error).toBe(older('separate_vs_subexp'))
     expect(check([{ ...PEAK, plot_type: ['horizontal', 'sideways'] }]).errors).toEqual([
       "data_item 'V_peak' has plot_type 'sideways', which is not one of horizontal, vertical, vertical_from_subexp_start, horizontal_from_min, series, frequency, pooled, pooled_vs_exp_name.",
     ])
