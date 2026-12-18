@@ -485,8 +485,9 @@ function checkPlotVs(items, paramsToChange) {
 }
 
 /**
- * Reads data items as CA does before checking them against prediction items: older plot types refused, legacy keys
- * migrated, series prepared, their frame, then their plot types and what their pooled figures are drawn against.
+ * Reads data items as CA does before checking them against prediction items: legacy keys migrated, series prepared,
+ * their frame (which holds the checks CA's obs_data schema makes), then the older plot types refused, then their plot
+ * types and what their pooled figures are drawn against.
  *
  * @param {Array} items
  * @param {Object} [options]
@@ -499,8 +500,6 @@ function checkPlotVs(items, paramsToChange) {
  */
 function readItems(items, { places = items.map((_, index) => index), isBareList = false, paramsToChange = {}, beforeFrame = () => null } = {}) {
   const fail = (error) => ({ error, rows: [] })
-  const olderError = checkOlderPlotTypes(items)
-  if (olderError) return fail(olderError)
   const badEntry = items.findIndex((item) => !isMapping(item))
   if (badEntry >= 0) return fail(`data_items[${places[badEntry]}] must be a dict, got ${formatPythonClass(items[badEntry])}`)
   let migrated
@@ -522,7 +521,7 @@ function readItems(items, { places = items.map((_, index) => index), isBareList 
   const error = beforeFrame()
   if (error) return fail(error)
   const read = readFrame(hydrated, places)
-  const plotError = read.error ? null : (checkPlotTypes(hydrated) ?? checkPlotVs(hydrated, paramsToChange))
+  const plotError = read.error ? null : (checkOlderPlotTypes(hydrated) ?? checkPlotTypes(hydrated) ?? checkPlotVs(hydrated, paramsToChange))
   return plotError ? fail(plotError) : read
 }
 
@@ -549,9 +548,6 @@ const listRawItems = (document) => (Array.isArray(document) ? document : isMappi
 export function readDataItemsAsCircAutogen(document) {
   const items = listRawItems(document)
   const isBareList = Array.isArray(document)
-  const { prediction_items: predictionItems, input_items: inputItems } = isMapping(document) ? document : {}
-  const olderError = checkOlderPlotTypes([items, predictionItems, inputItems].filter(Array.isArray).flat())
-  if (olderError) return { error: olderError, dataItems: null }
   let predictionEntries = []
   const readPredictions = () => {
     if (isBareList || !isMapping(document) || !('prediction_items' in document)) return null

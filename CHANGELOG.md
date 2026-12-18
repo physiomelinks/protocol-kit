@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The older plot types are refused where circulatory_autogen #890 refuses them: after the checks its obs_data schema
+  makes (unknown keys, missing keys, value types, data types), and in data_items only. A prediction or input item's
+  plot_type is not refused for them, and an item's other schema errors show before this one.
+
 ## 0.6.6 (2026-12-18)
 
 - A user operation's number kwarg, such as a ratio's `denominator` of default 1, takes another data item's name too, as
