@@ -372,8 +372,8 @@ table of their points with Add point. Points come from a CSV, a file or pasted (
 protocol input is nearest x or in order, shown before they are applied; "Import data items from CSV", under the list,
 makes a set at once, and "Add time series" a series whose samples a `t, value[, std]` CSV gives. An item a row can't
 hold (a frequency, a distribution, an operation the vocabulary hasn't, a series read from files) is kept as it is, and
-counted: "N non-editable item(s) (frequency / custom operation / series read from files) will be preserved
-unchanged." Its columns are keys of
+listed under "N non-editable item(s) (frequency / custom operation / series read from files) will be preserved
+unchanged unless removed", each with a remove button. Its columns are keys of
 `DATA_ITEM_COLUMNS` (`name`, `value`, `std`, `operation`, `experiment`, `subexperiment`, `operands`, `traceName`,
 `unit`, `weight`, `cost`, `plot`, `operationKwargs`, `dataReference` (`source` is read as it), `comment`, and `differentiable` for the tint), and the
 presets (`DATA_ITEM_COLUMN_PRESETS`) name them:
