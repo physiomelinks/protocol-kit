@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.8 (2026-12-23)
+
 - The data items an editor can't edit (a frequency, an operation the vocabulary hasn't, a series read from files) are
   listed by name with a remove button; they were only counted. `listItemsInNoFigure` replaces `countItemsInNoFigure`.
 
