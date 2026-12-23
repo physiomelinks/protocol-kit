@@ -54,14 +54,16 @@ export function listDataFigures(document, vocabulary = DATA_ITEM_VOCABULARY) {
 }
 
 /**
- * Counts the data items in no figure, which an editor keeps as they are.
+ * Lists the data items in no figure, which an editor keeps as they are or removes.
  *
  * @param {Object|Array|null} document
  * @param {Object} [vocabulary]
- * @returns {number}
+ * @returns {Array<Object>} Their rows, as listDataItems gives.
  */
-export const countItemsInNoFigure = (document, vocabulary = DATA_ITEM_VOCABULARY) =>
-  listDataItems(document).length - listDataFigures(document, vocabulary).reduce((count, figure) => count + figure.points.length, 0)
+export function listItemsInNoFigure(document, vocabulary = DATA_ITEM_VOCABULARY) {
+  const drawn = new Set(listDataFigures(document, vocabulary).flatMap((figure) => figure.points.map((point) => point.index)))
+  return listDataItems(document).filter((row) => !drawn.has(row.index))
+}
 
 const findTrace = (item) => (Array.isArray(item.operands) && item.operands.length ? String(item.operands[0]) : '')
 const readDataType = (item) => (item.data_type === 'timeseries' ? 'series' : (item.data_type ?? 'constant'))

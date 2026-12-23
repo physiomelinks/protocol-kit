@@ -76,7 +76,18 @@ describe("DataItemsSection, CUFLynx's preset", () => {
     expect(peak.find('[aria-label="value"]').element.value).toBe('20')
     expect(peak.find('[aria-label="operation"]').element.value).toBe('max')
     expect(peak.find('[aria-label="exp"]').element.value).toBe('1')
-    expect(wrapper.find('[data-testid="od-preserved"]').text()).toBe('1 non-editable item(s) (frequency / custom operation / series read from files) will be preserved unchanged.')
+    expect(wrapper.find('[data-testid="od-preserved"]').text()).toBe('1 non-editable item(s) (frequency / custom operation / series read from files) will be preserved unchanged unless removed. V_series (series)')
+  })
+
+  it('removes an item it cannot edit, such as one with an operation the vocabulary has not, and keeps the rest', async () => {
+    const custom = { ...PEAK, data_item_name: 'p50', operation: 'log10_p50' }
+    mountSection({ ...DOCUMENT, data_items: [custom, PEAK, SERIES] }, { selected: 1 })
+    const kept = wrapper.findAll('[data-testid="od-preserved-item"]')
+    expect(kept.map((item) => item.text())).toEqual(['p50 (log10_p50)', 'V_series (series)'])
+    await kept[0].find('[aria-label="remove p50"]').trigger('click')
+    expect(lastDocument()).toEqual({ ...DOCUMENT, data_items: [PEAK, SERIES] })
+    // the selected item is still the selected one, now a place earlier
+    expect(wrapper.emitted('select').at(-1)).toEqual([0])
   })
 
   it('edits a field of a row in place, as its item', async () => {

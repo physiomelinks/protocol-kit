@@ -277,6 +277,18 @@
   color: var(--p-text-muted-color, #64748b);
 }
 
+.od-preserved-items {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-preserved-items li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 /* What the item's operation gives, atop its details. */
 .od-operation-help {
   margin: 0;

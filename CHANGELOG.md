@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The data items an editor can't edit (a frequency, an operation the vocabulary hasn't, a series read from files) are
+  listed by name with a remove button; they were only counted. `listItemsInNoFigure` replaces `countItemsInNoFigure`.
+
 ## 0.6.7 (2026-12-18)
 
 - The older plot types are refused where circulatory_autogen #890 refuses them: after the checks its obs_data schema

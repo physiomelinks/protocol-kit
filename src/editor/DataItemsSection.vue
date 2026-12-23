@@ -70,7 +70,7 @@
               :aria-controls="expanded.has(row.index) ? detailId(row) : undefined"
               @click.stop="toggle(row)"
             />
-            <Button v-if="isEditable" icon="pi pi-times" text rounded size="small" severity="danger" aria-label="remove" @click.stop="remove(row)" />
+            <Button v-if="isEditable" icon="pi pi-times" text rounded size="small" severity="danger" aria-label="remove" @click.stop="remove(row.figure.points)" />
           </span>
         </div>
 
@@ -256,9 +256,15 @@
         <template #after><Button label="Cancel" text size="small" severity="secondary" @click="newFigure = null" /></template>
       </FigureCsvImport>
     </div>
-    <p v-if="preservedCount" class="od-note" data-testid="od-preserved">
-      {{ preservedCount }} non-editable item(s) (frequency / custom operation / series read from files) will be preserved unchanged.
-    </p>
+    <div v-if="preserved.length" class="od-note" data-testid="od-preserved">
+      {{ preserved.length }} non-editable item(s) (frequency / custom operation / series read from files) will be preserved unchanged{{ isEditable ? ' unless removed' : '' }}.
+      <ul class="od-preserved-items">
+        <li v-for="row in preserved" :key="row.index" data-testid="od-preserved-item">
+          <span>{{ row.name || '(no name)' }} ({{ row.operation || row.dataType }})</span>
+          <Button v-if="isEditable" icon="pi pi-times" text rounded size="small" severity="danger" :aria-label="`remove ${row.name}`" @click="remove([row])" />
+        </li>
+      </ul>
+    </div>
   </section>
 </template>
 
@@ -285,7 +291,7 @@ import { DATA_ITEM_HELP, FIGURE_HELP, describeOperation } from './fieldHelp.js'
 import { labelExperiment, labelSubexperiment } from './itemPlaces.js'
 import { DATA_ITEM_COLUMNS, isReadOnlyPreset, resolveDataItemColumns } from './dataItemColumns.js'
 import './obsDataRows.css'
-import { countItemsInNoFigure, defaultPlotType, listDataFigures, removeDataFigure, setFigurePoints, updateDataFigure } from '../core/dataFigures.js'
+import { defaultPlotType, listDataFigures, listItemsInNoFigure, removeDataFigure, setFigurePoints, updateDataFigure } from '../core/dataFigures.js'
 import { addDataItem, createDataItem, listDataItems, updateDataItem } from '../core/dataItems.js'
 import { findPlotLabelProblem, validateDataItems } from '../core/dataItemValidation.js'
 import { DATA_ITEM_COST_TYPES, DATA_ITEM_VOCABULARY, POOLED } from '../core/dataItemVocabulary.js'
@@ -331,7 +337,7 @@ const variablesWithTime = computed(() => [{ name: 'time', kind: 'variable' }, ..
 
 // A row per figure: its first point's, with what the points share, keyed by that point's place.
 const rows = computed(() => listDataFigures(props.document, props.vocabulary).map((figure) => ({ ...figure.points[0], ...figure.shared, index: figure.key, figure })))
-const preservedCount = computed(() => countItemsInNoFigure(props.document, props.vocabulary))
+const preserved = computed(() => listItemsInNoFigure(props.document, props.vocabulary))
 
 /**
  * Whether a row is one item: a figure of one point, or a series.
@@ -650,17 +656,17 @@ function addTimeSeries() {
 }
 
 /**
- * Removes a row's items, all of a figure's points; the details open after them stay open, and the item selected stays
- * selected.
+ * Removes items: all of a figure's points, or one no row holds. The details open after them stay open, and the item
+ * selected stays selected.
  *
- * @param {Object} row
+ * @param {Array<Object>} points - Their rows, as listDataItems gives.
  */
-function remove(row) {
-  const removed = row.figure.points.map((point) => point.index)
+function remove(points) {
+  const removed = points.map((point) => point.index)
   const shift = (index) => index - removed.filter((place) => place < index).length
   expanded.value = new Set([...expanded.value].filter((index) => !removed.includes(index)).map(shift))
   addedSlots.value = new Map([...addedSlots.value].filter(([index]) => !removed.includes(index)).map(([index, count]) => [shift(index), count]))
-  emitDocument(removeDataFigure(props.document, row.figure))
+  emitDocument(removeDataFigure(props.document, { points }))
   if (removed.includes(props.selected)) emit('select', null)
   else if (props.selected != null && shift(props.selected) !== props.selected) emit('select', shift(props.selected))
 }

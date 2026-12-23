@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { countItemsInNoFigure, listDataFigures, removeDataFigure, setFigurePoints, setFigureReference, updateDataFigure } from '../../src/core/dataFigures.js'
+import { listDataFigures, listItemsInNoFigure, removeDataFigure, setFigurePoints, setFigureReference, updateDataFigure } from '../../src/core/dataFigures.js'
 import { DATA_ITEM_VOCABULARY } from '../../src/core/dataItemVocabulary.js'
 import { findPlotLabelProblem, validateDataItems } from '../../src/core/dataItemValidation.js'
 
@@ -41,7 +41,9 @@ describe('listDataFigures', () => {
     expect(figures[0].shared).toMatchObject({ operands: ['i_Na/i_Na'], operation: 'min', unit: 'nA', dataReference: 'Fig. 3B' })
     expect(figures[0].mixed).toEqual(['costType'])
     expect(figures[0].isNamed).toBe(false)
-    expect(countItemsInNoFigure(DOCUMENT)).toBe(0)
+    expect(listItemsInNoFigure(DOCUMENT)).toEqual([])
+    const custom = { data_item_name: 'p50', data_type: 'constant', operands: ['m/x'], operation: 'log10_p50', value: 1 }
+    expect(listItemsInNoFigure({ ...DOCUMENT, data_items: [custom, ...DOCUMENT.data_items] }).map((row) => [row.index, row.name])).toEqual([[0, 'p50']])
   })
 
   it('groups by an item_name_for_plotting set, whatever the operands', () => {
